@@ -41,6 +41,10 @@ Full support is available since Enigmail 2.1:
 *   During key creation, you can upload and verify your key.
 *   Keys can be discovered by email address.
 
+## {{ image(path="/img/sequoia.jpeg",alt="") }} Sequoia-PGP sq {#sequoia}
+
+[Sequoia-PGP](https://sequoia-pgp.org) `sq` uses {{ brand() }} by default since version 0.32.0. [Learn more](@/usage-sq.md)
+
 ## {{ image(path="/img/gnupg.svg",alt="") }} GnuPG {#gnupg}
 
 [GnuPG](https://gnupg.org/) uses {{ brand() }} by default on many Linux distributions. [Learn more](@/usage-gnupg.md)
