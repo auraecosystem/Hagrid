@@ -10,6 +10,11 @@ Please note that Hagrid is built and maintained only for the service at
 keys.openpgp.org. It is not maintained or officially supported as
 deployable software.
 
+Compatibility note: Hagrid v2.0 uses an sqlite certificate store instead of the
+previous file based database. This means that it also no longer supports serving
+certificates directly via reverse proxy. You can us hagridctl to dump and import
+an old database.
+
 License
 -------
 
@@ -37,7 +42,7 @@ Additionally, some external dependencies are required.
 Get them (on Debian or Ubuntu) with
 
 ```bash
-sudo apt install gnutls-bin libssl-dev gcc llvm-dev libclang-dev build-essential pkg-config gettext
+sudo apt install gnutls-bin libssl-dev gcc llvm-dev libclang-dev build-essential pkg-config gettext libsqlite3-dev
 ```
 
 After Rust and the other dependencies are installed, copy the config file, then simply compile and run:
@@ -54,18 +59,6 @@ For deployment, a release build should be used (`cargo build --release`). This
 will be statically built, and can be copied anywhere. You will also need to
 adjust `Rocket.toml` accordingly.  Hagrid uses `sendmail` for mailing, so you
 also need a working local mailer setup.
-
-Reverse Proxy
--------------
-
-Hagrid is designed to defer lookups to reverse proxy server like Nginx.
-Lookups via `/vks/v1/by-finingerprint`, `/vks/v1/by-keyid`, and
-`/vks/v1/by-email` can be handled by a robust and performant HTTP server.
-A sample configuration for nginx is part of the repository (`nginx.conf`,
-`hagrid-routes.conf`).
-Note that we make use of
-[ngx_http_lua_module](https://github.com/openresty/lua-nginx-module) to
-perform some request rewrites.
 
 Community
 ---------
