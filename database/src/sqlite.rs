@@ -1,3 +1,5 @@
+use chrono::{NaiveDate, NaiveDateTime, NaiveTime, Utc};
+
 use self_cell::self_cell;
 
 use std::convert::TryFrom;
@@ -471,6 +473,28 @@ impl<'a> Database<'a> for Sqlite {
             }
         }
         Ok(())
+    }
+
+    fn get_updates_since(&self, since_day: NaiveDate) -> Vec<Fingerprint> {
+        let conn = self.pool.get().unwrap();
+
+        let midnight = NaiveTime::from_hms_opt(0, 0, 0).expect("noon exists");
+        let until_day_midnight = Utc::now().with_time(midnight).unwrap();
+        let since_day_midnight = NaiveDateTime::new(since_day, midnight);
+
+        let fprs: Vec<Fingerprint> = conn
+            .prepare(
+                "SELECT primary_fingerprint FROM certs WHERE updated_at > ?1 AND updated_at < ?2",
+            )
+            .expect("query must be correct")
+            .query_map(
+                params![since_day_midnight.and_utc().timestamp_millis(), until_day_midnight.timestamp_millis()],
+                |row| row.get::<_, Fingerprint>(0),
+            )
+            .expect("query must not fail")
+            .flatten()
+            .collect();
+        fprs
     }
 
     fn get_last_log_entry(&self) -> Result<Fingerprint> {

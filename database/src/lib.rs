@@ -5,7 +5,7 @@ use std::str::FromStr;
 
 use openpgp::serialize::SerializeInto;
 
-use chrono::prelude::Utc;
+use chrono::{prelude::Utc, NaiveDate};
 
 #[macro_use]
 extern crate anyhow;
@@ -176,6 +176,7 @@ pub trait Database<'a>: Sync + Send {
     fn by_primary_fpr(&self, fpr: &Fingerprint) -> Option<String>;
 
     fn get_last_log_entry(&self) -> Result<Fingerprint>;
+    fn get_updates_since(&self, day: NaiveDate) -> Vec<Fingerprint>;
 
     fn write_log_append(&self, filename: &str, fpr_primary: &Fingerprint) -> Result<()>;
 

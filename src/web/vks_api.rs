@@ -1,3 +1,5 @@
+use chrono::NaiveDate;
+use database::Database;
 use rocket::http::{ContentType, Status};
 use rocket::request::Request;
 use rocket::response::{self, Responder, Response};
@@ -5,6 +7,7 @@ use rocket::serde::json::Json;
 use rocket_i18n::{I18n, Translations};
 use serde_json::json;
 use std::io::Cursor;
+use std::str::FromStr;
 
 use crate::database::types::{Email, Fingerprint, KeyID};
 use crate::database::{KeyDatabase, Query, StatefulTokens};
@@ -200,3 +203,21 @@ pub fn vks_v1_by_keyid(db: &rocket::State<KeyDatabase>, i18n: I18n, kid: String)
 
     web::key_to_response_plain(db, i18n, query)
 }
+
+#[get("/vks/v1/updated-prefixes/since/<day>")]
+pub fn vks_v1_updated_prefixes(
+    db: &rocket::State<KeyDatabase>,
+    day: &str,
+) -> MyResponse {
+    let day = match NaiveDate::from_str(day) {
+        Ok(day) => day,
+        Err(_) => return MyResponse::bad_request_plain("malformed iso8601 timestamp"),
+    };
+
+    let updates = db.get_updates_since(day);
+    let prefixes: Vec<String> = updates.iter().map(|fpr| fpr.to_prefix()).collect();
+    let prefix_text = prefixes.join("\n");
+
+    MyResponse::Plain(prefix_text)
+}
+

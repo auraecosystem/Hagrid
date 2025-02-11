@@ -428,6 +428,7 @@ fn rocket_factory(
         vks_api::vks_v1_by_email,
         vks_api::vks_v1_by_fingerprint,
         vks_api::vks_v1_by_keyid,
+        vks_api::vks_v1_updated_prefixes,
         vks_api::upload_json,
         vks_api::upload_fallback,
         vks_api::request_verify_json,

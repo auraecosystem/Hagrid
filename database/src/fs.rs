@@ -7,6 +7,7 @@ use std::io::Write;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
+use chrono::NaiveDate;
 use pathdiff::diff_paths;
 use std::time::SystemTime;
 use tempfile;
@@ -615,6 +616,10 @@ impl<'a> Database<'a> for Filesystem {
             .last()
             .ok_or_else(|| anyhow!("malformed log file"))?;
         Fingerprint::from_str(last_entry)
+    }
+
+    fn get_updates_since(&self, _day: NaiveDate) -> Vec<Fingerprint> {
+        vec![]
     }
 
     fn check_link_fpr(

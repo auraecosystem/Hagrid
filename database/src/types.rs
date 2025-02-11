@@ -102,6 +102,18 @@ impl FromStr for Email {
 #[derive(Clone, Debug, Hash, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Fingerprint([u8; 20]);
 
+impl Fingerprint {
+    pub fn to_prefix(&self) -> String {
+        let mut prefix_bytes = [0u8; 8];
+        prefix_bytes.copy_from_slice(&self.0[0..8]);
+
+        let mut result = String::new();
+        prefix_bytes.write_hex_upper(&mut result).expect("writing bytes as hex cannot fail");
+
+        result
+    }
+}
+
 impl FromSql for Fingerprint {
     fn column_result(value: ValueRef<'_>) -> FromSqlResult<Self> {
         value
