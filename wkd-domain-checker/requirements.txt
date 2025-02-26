@@ -1,13 +1,14 @@
-certifi==2019.11.28
-chardet==3.0.4
-Click==7.0
-Flask==1.1.1
-gunicorn==20.0.4
-idna==2.8
-itsdangerous==1.1.0
-Jinja2==2.11.0
-MarkupSafe==1.1.1
+# just for reference, this is canonically built using default.nix
+blinker==1.9.0
+certifi==2025.1.31
+charset-normalizer==3.4.1
+click==8.1.8
+Flask==3.1.0
+idna==3.10
+itsdangerous==2.2.0
+Jinja2==3.1.5
+MarkupSafe==3.0.2
 publicsuffix2==2.20191221
-requests==2.22.0
-urllib3==1.25.8
-Werkzeug==0.16.1
+requests==2.32.3
+urllib3==2.3.0
+Werkzeug==3.1.3
