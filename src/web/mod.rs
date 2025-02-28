@@ -557,9 +557,12 @@ fn configure_mail_service(config: &Figment) -> Result<mail::Service> {
     let from: String = config.extract_inner("from")?;
 
     let filemail_into: Option<PathBuf> = config.extract_inner::<PathBuf>("filemail_into").ok();
+    let local_smtp: Option<bool> = config.extract_inner::<bool>("local_smtp").ok();
 
     if let Some(path) = filemail_into {
         mail::Service::filemail(&from, &base_uri, &email_template_dir, &path)
+    } else if local_smtp == Some(true) {
+        mail::Service::localsmtp(&from, &base_uri, &email_template_dir)
     } else {
         mail::Service::sendmail(&from, &base_uri, &email_template_dir)
     }

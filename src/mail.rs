@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use crate::counters;
 use lettre::message::{header, Mailbox, MultiPart, SinglePart};
-use lettre::{FileTransport, SendmailTransport, Transport as LettreTransport};
+use lettre::{FileTransport, SendmailTransport, SmtpTransport, Transport as LettreTransport};
 use rocket_dyn_templates::handlebars::Handlebars;
 use serde::Serialize;
 use uuid::Uuid;
@@ -53,6 +53,7 @@ pub struct Service {
 }
 
 enum Transport {
+    LocalSmtp,
     Sendmail,
     Filemail(PathBuf),
 }
@@ -61,6 +62,11 @@ impl Service {
     /// Sends mail via sendmail.
     pub fn sendmail(from: &str, base_uri: &str, template_dir: &Path) -> Result<Self> {
         Self::new(from, base_uri, template_dir, Transport::Sendmail)
+    }
+
+    /// Sends mail via local smtp server.
+    pub fn localsmtp(from: &str, base_uri: &str, template_dir: &Path) -> Result<Self> {
+        Self::new(from, base_uri, template_dir, Transport::LocalSmtp)
     }
 
     /// Sends mail by storing it in the given directory.
@@ -246,6 +252,10 @@ impl Service {
         )?;
 
         match self.transport {
+            Transport::LocalSmtp => {
+                let transport = SmtpTransport::unencrypted_localhost();
+                transport.send(&email)?;
+            }
             Transport::Sendmail => {
                 let transport = SendmailTransport::new();
                 transport.send(&email)?;
