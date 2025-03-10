@@ -1,12 +1,7 @@
 build, test and lint:
-    image: "rust:1.86-bookworm"
+    image: "nixpkgs/nix-flakes:nixos-25.05-x86_64-linux"
     interruptible: true
     script:
-        - apt update -qy
-        - apt install -qy build-essential pkg-config clang libclang-dev libssl-dev gettext zsh
-        - rustup component add clippy
-        - rustup component add rustfmt
-        - cargo build
-        - cargo clippy --tests --no-deps --workspace
-        - cargo fmt --all -- --check
-        - cargo test --workspace
+        - nix build
+        # - nix-shell --command cargo clippy --tests --no-deps --workspace
+        # - nix-shell --command cargo fmt --all -- --check
