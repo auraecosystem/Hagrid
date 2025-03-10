@@ -441,7 +441,7 @@ impl<'a> Database<'a> for Sqlite {
 
             let mut cert_emails: Vec<Email> = cert
                 .userids()
-                .filter_map(|uid| uid.userid().email2().unwrap())
+                .filter_map(|uid| uid.userid().email().unwrap())
                 .flat_map(Email::from_str)
                 .collect();
             let mut db_emails: Vec<Email> = conn

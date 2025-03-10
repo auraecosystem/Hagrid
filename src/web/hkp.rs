@@ -128,7 +128,7 @@ pub fn key_to_hkp_index(db: &rocket::State<Sqlite>, i18n: I18n, query: Query) ->
         }
     };
     let mut out = String::default();
-    let p = tpk.primary_key();
+    let p = tpk.primary_key().key();
 
     let policy = &StandardPolicy::new();
 

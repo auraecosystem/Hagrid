@@ -69,10 +69,10 @@ pub fn tpk_clean(tpk: &Cert) -> Result<Cert> {
         // Reasoning about the currently attested certifications
         // requires a policy.
         if let Ok(vuid) = uidb.with_policy(&POLICY, None) {
-            for s in vuid.attestation_key_signatures() {
+            for s in vuid.certification_approval_key_signatures() {
                 acc.push(s.clone().into());
             }
-            for s in vuid.attested_certifications() {
+            for s in vuid.approved_certifications() {
                 acc.push(s.clone().into());
             }
         }

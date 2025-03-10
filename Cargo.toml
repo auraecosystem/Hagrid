@@ -59,8 +59,8 @@ uuid = "0.7"
 vergen = "3"
 walkdir = "2"
 zbase32 = "0.1"
-sequoia-openpgp = { version = "=1.17.0", default-features = false }
 rstest = ">= 0.26.1"
+sequoia-openpgp =  { version = "2", default-features = false }
 
 [dependencies]
 hagrid-database = { workspace = true }

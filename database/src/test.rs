@@ -19,14 +19,16 @@ use std::str::FromStr;
 
 use crate::types::{Email, Fingerprint, KeyID};
 use crate::{Database, Query};
+use sequoia_openpgp::cert::{CertBuilder, UserIDRevocationBuilder};
 use sequoia_openpgp::packet::Key;
 use sequoia_openpgp::packet::key::{Key4, PrimaryRole, SecretParts};
+use sequoia_openpgp::types::{KeyFlags, ReasonForRevocation, SignatureType};
 use sequoia_openpgp::{
     Cert, Packet,
-    cert::{CertBuilder, UserIDRevocationBuilder},
     packet::{UserID, signature::*},
-    parse::Parse,
-    types::{KeyFlags, ReasonForRevocation, RevocationStatus, SignatureType},
+};
+use sequoia_openpgp::{
+    cert::amalgamation::ValidAmalgamation, parse::Parse, types::RevocationStatus,
 };
 
 use crate::openpgp_utils::POLICY;
@@ -619,7 +621,7 @@ pub fn test_upload_revoked_tpk<'a>(db: &'a mut impl Database<'a>) {
     check_mail_some(db, &email1);
     check_mail_none(db, &email2);
 
-    tpk = tpk.insert_packets(revocation).unwrap();
+    tpk = tpk.insert_packets(revocation).unwrap().0;
     match tpk.revocation_status(&POLICY, None) {
         RevocationStatus::Revoked(_) => (),
         _ => panic!("expected Cert to be revoked"),
@@ -697,7 +699,7 @@ pub fn test_uid_revocation<'a>(db: &'a mut impl Database<'a>) {
             .unwrap();
         assert_eq!(
             RevocationStatus::NotAsFarAsWeKnow,
-            uid.revocation_status(&POLICY, None)
+            uid.amalgamation().revocation_status(&POLICY, None)
         );
 
         let mut keypair = tpk
@@ -716,7 +718,7 @@ pub fn test_uid_revocation<'a>(db: &'a mut impl Database<'a>) {
             .unwrap()
     };
     assert_eq!(sig.typ(), SignatureType::CertificationRevocation);
-    let tpk = tpk.insert_packets(sig).unwrap();
+    let tpk = tpk.insert_packets(sig).unwrap().0;
     let tpk_status = db.merge(tpk).unwrap().into_tpk_status();
     assert_eq!(
         TpkStatus {
@@ -837,10 +839,7 @@ pub fn test_unlink_uid<'a>(db: &'a mut impl Database<'a>) {
             .with_policy(policy, None)
             .find(|b| b.userid().value() == uid.as_bytes())
             .unwrap();
-        assert_eq!(
-            RevocationStatus::NotAsFarAsWeKnow,
-            uid.revocation_status(&POLICY, None)
-        );
+        assert_eq!(RevocationStatus::NotAsFarAsWeKnow, uid.revocation_status());
 
         let mut keypair = tpk_evil
             .primary_key()
@@ -862,7 +861,7 @@ pub fn test_unlink_uid<'a>(db: &'a mut impl Database<'a>) {
             .unwrap()
     };
     assert_eq!(sig.typ(), SignatureType::CertificationRevocation);
-    let tpk_evil = tpk_evil.insert_packets(sig).unwrap();
+    let tpk_evil = tpk_evil.insert_packets(sig).unwrap().0;
     let tpk_status = db.merge(tpk_evil).unwrap().into_tpk_status();
     check_log_entry(db, &fpr_evil);
     assert_eq!(
@@ -971,10 +970,7 @@ pub fn test_same_email_1<'a>(db: &'a mut impl Database<'a>) {
             .with_policy(policy, None)
             .find(|b| *b.userid() == uid2)
             .unwrap();
-        assert_eq!(
-            RevocationStatus::NotAsFarAsWeKnow,
-            uid.revocation_status(&POLICY, None)
-        );
+        assert_eq!(RevocationStatus::NotAsFarAsWeKnow, uid.revocation_status());
 
         let mut keypair = tpk2
             .primary_key()
@@ -993,7 +989,7 @@ pub fn test_same_email_1<'a>(db: &'a mut impl Database<'a>) {
             .unwrap()
     };
     assert_eq!(sig.typ(), SignatureType::CertificationRevocation);
-    let tpk2 = tpk2.insert_packets(sig).unwrap();
+    let tpk2 = tpk2.insert_packets(sig).unwrap().0;
     let tpk_status2 = db.merge(tpk2).unwrap().into_tpk_status();
     check_log_entry(db, &fpr2);
     assert_eq!(
@@ -1062,10 +1058,7 @@ pub fn test_same_email_2<'a>(db: &'a mut impl Database<'a>) {
             .with_policy(policy, None)
             .find(|b| *b.userid() == uid2)
             .unwrap();
-        assert_eq!(
-            RevocationStatus::NotAsFarAsWeKnow,
-            uid.revocation_status(&POLICY, None)
-        );
+        assert_eq!(RevocationStatus::NotAsFarAsWeKnow, uid.revocation_status());
 
         let mut keypair = tpk
             .primary_key()
@@ -1083,7 +1076,7 @@ pub fn test_same_email_2<'a>(db: &'a mut impl Database<'a>) {
             .unwrap()
     };
     assert_eq!(sig.typ(), SignatureType::CertificationRevocation);
-    let tpk = tpk.insert_packets(sig).unwrap();
+    let tpk = tpk.insert_packets(sig).unwrap().0;
     let tpk_status = db.merge(tpk).unwrap().into_tpk_status();
     check_log_entry(db, &fpr);
     assert_eq!(
@@ -1151,10 +1144,7 @@ pub fn test_same_email_3<'a>(db: &'a mut impl Database<'a>) {
             .with_policy(policy, None)
             .find(|b| *b.userid() == uid1)
             .unwrap();
-        assert_eq!(
-            RevocationStatus::NotAsFarAsWeKnow,
-            uid.revocation_status(&POLICY, None)
-        );
+        assert_eq!(RevocationStatus::NotAsFarAsWeKnow, uid.revocation_status());
 
         let mut keypair = tpk
             .primary_key()
@@ -1172,7 +1162,7 @@ pub fn test_same_email_3<'a>(db: &'a mut impl Database<'a>) {
             .unwrap()
     };
     assert_eq!(sig.typ(), SignatureType::CertificationRevocation);
-    let tpk = tpk.insert_packets(sig).unwrap();
+    let tpk = tpk.insert_packets(sig).unwrap().0;
     let tpk_status = db.merge(tpk).unwrap().into_tpk_status();
     check_log_entry(db, &fpr);
     assert_eq!(
@@ -1363,7 +1353,7 @@ pub fn test_allow_revoked<'a>(db: &'a mut impl Database<'a>) {
     // generate a new User ID-less key, Sequoia adds a Direct Key Signature to it
     let (cert, revocation) = CertBuilder::new().generate().unwrap();
     // revoke the certificate
-    let cert = cert.insert_packets(revocation).unwrap();
+    let cert = cert.insert_packets(revocation).unwrap().0;
 
     let fpr = Fingerprint::try_from(cert.fingerprint()).unwrap();
     let tpk_status = db.merge(cert).unwrap().into_tpk_status();
@@ -1418,8 +1408,9 @@ pub fn attested_key_signatures<'a>(db: &'a mut impl Database<'a>) -> anyhow::Res
     )?;
 
     // Have Bob attest that certification.
-    let attestations = bob.userids().next().unwrap().attest_certifications(
+    let attestations = bob.userids().next().unwrap().approve_of_certifications(
         &POLICY,
+        None,
         &mut bob_signer,
         vec![&alice_certifies_bob],
     )?;
@@ -1435,7 +1426,7 @@ pub fn attested_key_signatures<'a>(db: &'a mut impl Database<'a>) -> anyhow::Res
 
     // Then, add the certification, merge into the db, check that the
     // certification is stripped.
-    let bob = bob.insert_packets(vec![alice_certifies_bob.clone()])?;
+    let bob = bob.insert_packets(vec![alice_certifies_bob.clone()])?.0;
     db.merge(bob.clone())?;
     check_log_entry(db, &bobs_fp);
     let bob_ = Cert::from_bytes(&db.by_fpr(&bobs_fp).unwrap())?;
@@ -1444,7 +1435,7 @@ pub fn attested_key_signatures<'a>(db: &'a mut impl Database<'a>) -> anyhow::Res
 
     // Add the attestation, merge into the db, check that the
     // certification is now included.
-    let bob_attested = bob.clone().insert_packets(vec![attestation])?;
+    let bob_attested = bob.clone().insert_packets(vec![attestation])?.0;
     db.merge(bob_attested.clone())?;
     check_log_entry(db, &bobs_fp);
     let bob_ = Cert::from_bytes(&db.by_fpr(&bobs_fp).unwrap())?;
@@ -1455,7 +1446,7 @@ pub fn attested_key_signatures<'a>(db: &'a mut impl Database<'a>) -> anyhow::Res
             .userids()
             .next()
             .unwrap()
-            .attestation_key_signatures()
+            .certification_approval_key_signatures()
             .count(),
         1
     );
@@ -1464,7 +1455,7 @@ pub fn attested_key_signatures<'a>(db: &'a mut impl Database<'a>) -> anyhow::Res
             .userids()
             .next()
             .unwrap()
-            .attested_certifications()
+            .approved_certifications()
             .count(),
         1
     );
@@ -1483,18 +1474,18 @@ pub fn attested_key_signatures<'a>(db: &'a mut impl Database<'a>) -> anyhow::Res
         .userids()
         .next()
         .unwrap()
-        .attest_certifications(&POLICY, &mut bob_signer, &[])?;
+        .approve_of_certifications(&POLICY, None, &mut bob_signer, &[])?;
     assert_eq!(attestations.len(), 1);
     let clear_attestation = attestations[0].clone();
 
-    let bob = bob.insert_packets(vec![clear_attestation])?;
+    let bob = bob.insert_packets(vec![clear_attestation])?.0;
     assert_eq!(bob.userids().next().unwrap().certifications().count(), 1);
     assert_eq!(
         bob.with_policy(&POLICY, None)?
             .userids()
             .next()
             .unwrap()
-            .attestation_key_signatures()
+            .certification_approval_key_signatures()
             .count(),
         1
     );
@@ -1503,7 +1494,7 @@ pub fn attested_key_signatures<'a>(db: &'a mut impl Database<'a>) -> anyhow::Res
             .userids()
             .next()
             .unwrap()
-            .attested_certifications()
+            .approved_certifications()
             .count(),
         0
     );
@@ -1518,7 +1509,7 @@ pub fn attested_key_signatures<'a>(db: &'a mut impl Database<'a>) -> anyhow::Res
             .userids()
             .next()
             .unwrap()
-            .attestation_key_signatures()
+            .certification_approval_key_signatures()
             .count(),
         1
     );
@@ -1527,7 +1518,7 @@ pub fn attested_key_signatures<'a>(db: &'a mut impl Database<'a>) -> anyhow::Res
             .userids()
             .next()
             .unwrap()
-            .attested_certifications()
+            .approved_certifications()
             .count(),
         0
     );

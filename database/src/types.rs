@@ -50,7 +50,7 @@ impl TryFrom<&UserID> for Email {
     type Error = anyhow::Error;
 
     fn try_from(uid: &UserID) -> anyhow::Result<Self> {
-        if let Some(address) = uid.email2()? {
+        if let Some(address) = uid.email()? {
             let mut iter = address.split('@');
             let localpart = iter.next().expect("Invalid email address");
             let domain = iter.next().expect("Invalid email address");
@@ -122,7 +122,7 @@ impl TryFrom<sequoia_openpgp::Fingerprint> for Fingerprint {
     fn try_from(fpr: sequoia_openpgp::Fingerprint) -> anyhow::Result<Self> {
         match fpr {
             sequoia_openpgp::Fingerprint::V4(a) => Ok(Fingerprint(a)),
-            sequoia_openpgp::Fingerprint::Invalid(_) => Err(anyhow!("invalid fingerprint")),
+            sequoia_openpgp::Fingerprint::Unknown { .. } => Err(anyhow!("invalid fingerprint")),
             _ => Err(anyhow!("unknown fingerprint type")),
         }
     }
@@ -161,7 +161,7 @@ impl FromStr for Fingerprint {
     fn from_str(s: &str) -> anyhow::Result<Fingerprint> {
         match sequoia_openpgp::Fingerprint::from_hex(s)? {
             sequoia_openpgp::Fingerprint::V4(a) => Ok(Fingerprint(a)),
-            sequoia_openpgp::Fingerprint::Invalid(_) => {
+            sequoia_openpgp::Fingerprint::Unknown { .. } => {
                 Err(anyhow!("'{}' is not a valid fingerprint", s))
             }
             _ => Err(anyhow!("unknown fingerprint type")),
@@ -194,7 +194,7 @@ impl TryFrom<sequoia_openpgp::Fingerprint> for KeyID {
     fn try_from(fpr: sequoia_openpgp::Fingerprint) -> anyhow::Result<Self> {
         match fpr {
             sequoia_openpgp::Fingerprint::V4(a) => Ok(Fingerprint(a).into()),
-            sequoia_openpgp::Fingerprint::Invalid(_) => Err(anyhow!("invalid fingerprint")),
+            sequoia_openpgp::Fingerprint::Unknown { .. } => Err(anyhow!("invalid fingerprint")),
             _ => Err(anyhow!("unknown fingerprint type")),
         }
     }
@@ -229,7 +229,7 @@ impl FromStr for KeyID {
 
     fn from_str(s: &str) -> anyhow::Result<KeyID> {
         match sequoia_openpgp::KeyID::from_hex(s)? {
-            sequoia_openpgp::KeyID::V4(a) => Ok(KeyID(a)),
+            sequoia_openpgp::KeyID::Long(a) => Ok(KeyID(a)),
             sequoia_openpgp::KeyID::Invalid(_) => {
                 Err(anyhow!("'{}' is not a valid long key ID", s))
             }

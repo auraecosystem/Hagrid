@@ -22,7 +22,7 @@ pub fn run(
     let mut output_fprs = File::create(fprs_path)?;
 
     for i in 0..count {
-        let (cert, _) = CertBuilder::general_purpose(None, Some(util::gen_email(i))).generate()?;
+        let (cert, _) = CertBuilder::general_purpose(Some(util::gen_email(i))).generate()?;
         cert.serialize(&mut output)?;
 
         writeln!(output_fprs, "{}", cert)?;

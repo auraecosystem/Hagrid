@@ -11,7 +11,7 @@ use sequoia_openpgp::fmt::hex;
 use sequoia_openpgp::packet::header::CTB;
 use sequoia_openpgp::packet::prelude::*;
 use sequoia_openpgp::packet::signature::subpacket::{Subpacket, SubpacketValue};
-use sequoia_openpgp::packet::{Header, Signature, header::BodyLength};
+use sequoia_openpgp::packet::{self, Header, Signature, header::BodyLength};
 use sequoia_openpgp::parse::{PacketParserResult, Parse, map::Map};
 use sequoia_openpgp::types::{Duration, SymmetricAlgorithm, Timestamp};
 use sequoia_openpgp::{Packet, Result};
@@ -148,30 +148,6 @@ where
                 }
                 Some(fields)
             }
-            Packet::AED(_) if sk.is_none() => {
-                message_encrypted = true;
-                Some(vec!["No session key supplied".into()])
-            }
-            Packet::AED(_) if sk.is_some() => {
-                message_encrypted = true;
-                let sk = sk.as_ref().unwrap();
-                let algo = if let Packet::AED(ref aed) = pp.packet {
-                    aed.symmetric_algo()
-                } else {
-                    unreachable!()
-                };
-
-                let _ = pp.decrypt(algo, &sk.session_key);
-
-                let mut fields = Vec::new();
-                fields.push(format!("Session key: {}", sk.display_sensitive()));
-                if pp.processed() {
-                    fields.push("Decryption successful".into());
-                } else {
-                    fields.push("Decryption failed".into());
-                }
-                Some(fields)
-            }
             _ => None,
         };
 
@@ -187,7 +163,7 @@ where
             header,
             packet,
             map,
-            additional_fields,
+            additional_fields.unwrap_or_default(),
         )?;
 
         let (_, ppr_) = match pp.recurse() {
@@ -223,7 +199,7 @@ struct Node {
     header: Header,
     packet: Packet,
     map: Option<Map>,
-    additional_fields: Option<Vec<String>>,
+    additional_fields: Vec<String>,
     children: Vec<Node>,
 }
 
@@ -232,7 +208,7 @@ impl Node {
         header: Header,
         packet: Packet,
         map: Option<Map>,
-        additional_fields: Option<Vec<String>>,
+        additional_fields: Vec<String>,
     ) -> Self {
         Node {
             header,
@@ -278,7 +254,7 @@ impl PacketDumper {
         header: Header,
         p: Packet,
         map: Option<Map>,
-        additional_fields: Option<Vec<String>>,
+        additional_fields: Vec<String>,
     ) -> Result<()> {
         let node = Node::new(header, p, map, additional_fields);
         if self.root.is_none() {
@@ -313,7 +289,7 @@ impl PacketDumper {
             Some(&node.header),
             &node.packet,
             node.map.as_ref(),
-            node.additional_fields.as_ref(),
+            &node.additional_fields,
         )?;
         if node.children.is_empty() {
             return Ok(());
@@ -336,7 +312,7 @@ impl PacketDumper {
         header: Option<&Header>,
         p: &Packet,
         map: Option<&Map>,
-        additional_fields: Option<&Vec<String>>,
+        additional_fields: &Vec<String>,
     ) -> Result<()> {
         use sequoia_openpgp::Packet::*;
 
@@ -379,254 +355,19 @@ impl PacketDumper {
         }
         writeln!(output)?;
 
-        fn dump_key<P, R>(
-            pd: &PacketDumper,
-            output: &mut dyn io::Write,
-            i: &str,
-            k: &Key<P, R>,
-        ) -> Result<()>
-        where
-            P: key::KeyParts,
-            R: key::KeyRole,
-        {
-            writeln!(output, "{}  Version: {}", i, k.version())?;
-            writeln!(
-                output,
-                "{}  Creation time: {}",
-                i,
-                k.creation_time().convert()
-            )?;
-            writeln!(output, "{}  Pk algo: {}", i, k.pk_algo())?;
-            if let Some(bits) = k.mpis().bits() {
-                writeln!(output, "{}  Pk size: {} bits", i, bits)?;
-            }
-            writeln!(output, "{}  Fingerprint: {}", i, k.fingerprint())?;
-            writeln!(output, "{}  KeyID: {}", i, k.keyid())?;
-            if pd.mpis {
-                writeln!(output, "{}", i)?;
-                writeln!(output, "{}  Public Key:", i)?;
-
-                let ii = format!("{}    ", i);
-                match k.mpis() {
-                    mpi::PublicKey::RSA { e, n } => {
-                        pd.dump_mpis(output, &ii, &[e.value(), n.value()], &["e", "n"])?
-                    }
-                    mpi::PublicKey::DSA { p, q, g, y } => pd.dump_mpis(
-                        output,
-                        &ii,
-                        &[p.value(), q.value(), g.value(), y.value()],
-                        &["p", "q", "g", "y"],
-                    )?,
-                    mpi::PublicKey::ElGamal { p, g, y } => pd.dump_mpis(
-                        output,
-                        &ii,
-                        &[p.value(), g.value(), y.value()],
-                        &["p", "g", "y"],
-                    )?,
-                    mpi::PublicKey::EdDSA { curve, q } => {
-                        writeln!(output, "{}  Curve: {}", ii, curve)?;
-                        pd.dump_mpis(output, &ii, &[q.value()], &["q"])?;
-                    }
-                    mpi::PublicKey::ECDSA { curve, q } => {
-                        writeln!(output, "{}  Curve: {}", ii, curve)?;
-                        pd.dump_mpis(output, &ii, &[q.value()], &["q"])?;
-                    }
-                    mpi::PublicKey::ECDH {
-                        curve,
-                        q,
-                        hash,
-                        sym,
-                    } => {
-                        writeln!(output, "{}  Curve: {}", ii, curve)?;
-                        writeln!(output, "{}  KDF hash algo: {}", ii, hash)?;
-                        writeln!(output, "{}  KEK symmetric algo: {}", ii, sym)?;
-                        pd.dump_mpis(output, &ii, &[q.value()], &["q"])?;
-                    }
-                    mpi::PublicKey::Unknown { mpis, rest } => {
-                        let keys: Vec<String> =
-                            (0..mpis.len()).map(|i| format!("mpi{}", i)).collect();
-                        pd.dump_mpis(
-                            output,
-                            &ii,
-                            &mpis
-                                .iter()
-                                .map(|m| m.value().iter().as_slice())
-                                .collect::<Vec<_>>()[..],
-                            &keys.iter().map(|k| k.as_str()).collect::<Vec<_>>()[..],
-                        )?;
-
-                        pd.dump_mpis(output, &ii, &[&rest[..]], &["rest"])?;
-                    }
-
-                    // crypto::mpi:Publickey is non-exhaustive
-                    u => writeln!(output, "{}Unknown variant: {:?}", ii, u)?,
-                }
-            }
-
-            if let Some(secrets) = k.optional_secret() {
-                writeln!(output, "{}", i)?;
-                writeln!(output, "{}  Secret Key:", i)?;
-
-                let ii = format!("{}    ", i);
-                match secrets {
-                    SecretKeyMaterial::Unencrypted(u) => {
-                        writeln!(output, "{}", i)?;
-                        writeln!(output, "{}  Unencrypted", ii)?;
-                        if pd.mpis {
-                            u.map(|mpis| -> Result<()> {
-                                match mpis {
-                                    mpi::SecretKeyMaterial::RSA { d, p, q, u } => pd.dump_mpis(
-                                        output,
-                                        &ii,
-                                        &[d.value(), p.value(), q.value(), u.value()],
-                                        &["d", "p", "q", "u"],
-                                    )?,
-                                    mpi::SecretKeyMaterial::DSA { x } => {
-                                        pd.dump_mpis(output, &ii, &[x.value()], &["x"])?
-                                    }
-                                    mpi::SecretKeyMaterial::ElGamal { x } => {
-                                        pd.dump_mpis(output, &ii, &[x.value()], &["x"])?
-                                    }
-                                    mpi::SecretKeyMaterial::EdDSA { scalar } => {
-                                        pd.dump_mpis(output, &ii, &[scalar.value()], &["scalar"])?
-                                    }
-                                    mpi::SecretKeyMaterial::ECDSA { scalar } => {
-                                        pd.dump_mpis(output, &ii, &[scalar.value()], &["scalar"])?
-                                    }
-                                    mpi::SecretKeyMaterial::ECDH { scalar } => {
-                                        pd.dump_mpis(output, &ii, &[scalar.value()], &["scalar"])?
-                                    }
-                                    mpi::SecretKeyMaterial::Unknown { mpis, rest } => {
-                                        let keys: Vec<String> =
-                                            (0..mpis.len()).map(|i| format!("mpi{}", i)).collect();
-                                        pd.dump_mpis(
-                                            output, &ii,
-                                            &mpis.iter().map(|m| {
-                                                m.value().iter().as_slice()
-                                            }).collect::<Vec<_>>()[..],
-                                            &keys.iter().map(|k| k.as_str())
-                                                .collect::<Vec<_>>()[..],
-                                        )?;
-
-                                        pd.dump_mpis(output, &ii, &[rest], &["rest"])?;
-                                    }
-
-                                    // crypto::mpi::SecretKeyMaterial is non-exhaustive.
-                                    u => writeln!(output, "{}Unknown variant: {:?}", ii, u)?,
-                                }
-                                Ok(())
-                            })?;
-                        }
-                    }
-                    SecretKeyMaterial::Encrypted(e) => {
-                        writeln!(output, "{}", i)?;
-                        writeln!(output, "{}  Encrypted", ii)?;
-                        write!(output, "{}  S2K: ", ii)?;
-                        pd.dump_s2k(output, &ii, e.s2k())?;
-                        writeln!(output, "{}  Sym. algo: {}", ii, e.algo())?;
-                        if pd.mpis {
-                            if let Ok(ciphertext) = e.ciphertext() {
-                                pd.dump_mpis(output, &ii, &[ciphertext], &["ciphertext"])?;
-                            }
-                        }
-                    }
-                }
-            }
-
-            Ok(())
-        }
-
+        #[allow(deprecated)]
         match p {
             Unknown(u) => {
                 writeln!(output, "{}  Tag: {}", i, u.tag())?;
                 writeln!(output, "{}  Error: {}", i, u.error())?;
             }
 
-            PublicKey(k) => dump_key(self, output, i, k)?,
-            PublicSubkey(k) => dump_key(self, output, i, k)?,
-            SecretKey(k) => dump_key(self, output, i, k)?,
-            SecretSubkey(k) => dump_key(self, output, i, k)?,
+            PublicKey(k) => self.dump_key(output, i, k)?,
+            PublicSubkey(k) => self.dump_key(output, i, k)?,
+            SecretKey(k) => self.dump_key(output, i, k)?,
+            SecretSubkey(k) => self.dump_key(output, i, k)?,
 
-            Signature(s) => {
-                writeln!(output, "{}  Version: {}", i, s.version())?;
-                writeln!(output, "{}  Type: {}", i, s.typ())?;
-                writeln!(output, "{}  Pk algo: {}", i, s.pk_algo())?;
-                writeln!(output, "{}  Hash algo: {}", i, s.hash_algo())?;
-                if s.hashed_area().iter().count() > 0 {
-                    writeln!(output, "{}  Hashed area:", i)?;
-                    for pkt in s.hashed_area().iter() {
-                        self.dump_subpacket(output, i, pkt, s)?;
-                    }
-                }
-                if s.unhashed_area().iter().count() > 0 {
-                    writeln!(output, "{}  Unhashed area:", i)?;
-                    for pkt in s.unhashed_area().iter() {
-                        self.dump_subpacket(output, i, pkt, s)?;
-                    }
-                }
-                writeln!(
-                    output,
-                    "{}  Digest prefix: {}",
-                    i,
-                    hex::encode(s.digest_prefix())
-                )?;
-                write!(output, "{}  Level: {} ", i, s.level())?;
-                match s.level() {
-                    0 => writeln!(output, "(signature over data)")?,
-                    1 => writeln!(
-                        output,
-                        "(notarization over signatures \
-                                           level 0 and data)"
-                    )?,
-                    n => writeln!(
-                        output,
-                        "(notarization over signatures \
-                                           level <= {} and data)",
-                        n - 1
-                    )?,
-                }
-                if self.mpis {
-                    writeln!(output, "{}", i)?;
-                    writeln!(output, "{}  Signature:", i)?;
-
-                    let ii = format!("{}    ", i);
-                    match s.mpis() {
-                        mpi::Signature::RSA { s } => {
-                            self.dump_mpis(output, &ii, &[s.value()], &["s"])?
-                        }
-                        mpi::Signature::DSA { r, s } => {
-                            self.dump_mpis(output, &ii, &[r.value(), s.value()], &["r", "s"])?
-                        }
-                        mpi::Signature::ElGamal { r, s } => {
-                            self.dump_mpis(output, &ii, &[r.value(), s.value()], &["r", "s"])?
-                        }
-                        mpi::Signature::EdDSA { r, s } => {
-                            self.dump_mpis(output, &ii, &[r.value(), s.value()], &["r", "s"])?
-                        }
-                        mpi::Signature::ECDSA { r, s } => {
-                            self.dump_mpis(output, &ii, &[r.value(), s.value()], &["r", "s"])?
-                        }
-                        mpi::Signature::Unknown { mpis, rest } => {
-                            let keys: Vec<String> =
-                                (0..mpis.len()).map(|i| format!("mpi{}", i)).collect();
-                            self.dump_mpis(
-                                output,
-                                &ii,
-                                &mpis
-                                    .iter()
-                                    .map(|m| m.value().iter().as_slice())
-                                    .collect::<Vec<_>>()[..],
-                                &keys.iter().map(|k| k.as_str()).collect::<Vec<_>>()[..],
-                            )?;
-
-                            self.dump_mpis(output, &ii, &[&rest[..]], &["rest"])?;
-                        }
-
-                        // crypto::mpi::Signature is non-exhaustive.
-                        u => writeln!(output, "{}Unknown variant: {:?}", ii, u)?,
-                    }
-                }
-            }
+            Signature(s) => self.dump_signature(output, i, s)?,
 
             OnePassSig(o) => {
                 writeln!(output, "{}  Version: {}", i, o.version())?;
@@ -634,6 +375,9 @@ impl PacketDumper {
                 writeln!(output, "{}  Pk algo: {}", i, o.pk_algo())?;
                 writeln!(output, "{}  Hash algo: {}", i, o.hash_algo())?;
                 writeln!(output, "{}  Issuer: {}", i, o.issuer())?;
+                if let packet::OnePassSig::V6(o) = o {
+                    writeln!(output, "{}  Salt: {}", i, hex::encode(o.salt()))?;
+                }
                 writeln!(output, "{}  Last: {}", i, o.last())?;
             }
 
@@ -657,6 +401,7 @@ impl PacketDumper {
 
             UserAttribute(u) => {
                 use sequoia_openpgp::packet::user_attribute::{Image, Subpacket};
+                use sequoia_openpgp::serialize::MarshalInto;
 
                 for subpacket in u.subpackets() {
                     match subpacket {
@@ -678,6 +423,12 @@ impl PacketDumper {
                                 n,
                                 data.len()
                             )?,
+                            _ => writeln!(
+                                output,
+                                "{}    Unknown image: {} bytes",
+                                i,
+                                image.serialized_len()
+                            )?,
                         },
                         Ok(Subpacket::Unknown(n, data)) => writeln!(
                             output,
@@ -685,6 +436,12 @@ impl PacketDumper {
                             i,
                             n,
                             data.len()
+                        )?,
+                        Ok(u) => writeln!(
+                            output,
+                            "{}    Unknown subpacket: {} bytes",
+                            i,
+                            u.serialized_len()
                         )?,
                         Err(e) => writeln!(output, "{}    Invalid subpacket encoding: {}", i, e)?,
                     }
@@ -714,7 +471,15 @@ impl PacketDumper {
 
             PKESK(p) => {
                 writeln!(output, "{}  Version: {}", i, p.version())?;
-                writeln!(output, "{}  Recipient: {}", i, p.recipient())?;
+                writeln!(
+                    output,
+                    "{}  Recipient: {}",
+                    i,
+                    p.recipient()
+                        .as_ref()
+                        .map(ToString::to_string)
+                        .unwrap_or_else(|| "<anonymous recipient>".into())
+                )?;
                 writeln!(output, "{}  Pk algo: {}", i, p.pk_algo())?;
                 if self.mpis {
                     writeln!(output, "{}", i)?;
@@ -722,6 +487,12 @@ impl PacketDumper {
 
                     let ii = format!("{}    ", i);
                     match p.esk() {
+                        mpi::Ciphertext::X25519 { e, key } => {
+                            self.dump_mpis(output, &ii, &[&e[..], key], &["e", "key"])?
+                        }
+                        mpi::Ciphertext::X448 { e, key } => {
+                            self.dump_mpis(output, &ii, &[&e[..], key], &["e", "key"])?
+                        }
                         mpi::Ciphertext::RSA { c } => {
                             self.dump_mpis(output, &ii, &[c.value()], &["c"])?
                         }
@@ -765,18 +536,13 @@ impl PacketDumper {
                         }
                     }
 
-                    sequoia_openpgp::packet::SKESK::V5(s) => {
+                    sequoia_openpgp::packet::SKESK::V6(s) => {
                         writeln!(output, "{}  Symmetric algo: {}", i, s.symmetric_algo())?;
                         writeln!(output, "{}  AEAD: {}", i, s.aead_algo())?;
                         write!(output, "{}  S2K: ", i)?;
                         self.dump_s2k(output, i, s.s2k())?;
-                        if let Ok(iv) = s.aead_iv() {
-                            writeln!(output, "{}  IV: {}", i, hex::encode(iv))?;
-                        }
-                        if let Ok(Some(esk)) = s.esk() {
-                            writeln!(output, "{}  ESK: {}", i, hex::encode(esk))?;
-                        }
-                        writeln!(output, "{}  Digest: {}", i, hex::encode(s.aead_digest()))?;
+                        writeln!(output, "{}  IV: {}", i, hex::encode(s.aead_iv()))?;
+                        writeln!(output, "{}  ESK: {}", i, hex::encode(s.esk()))?;
                     }
 
                     // SKESK is non-exhaustive.
@@ -786,6 +552,16 @@ impl PacketDumper {
 
             SEIP(s) => {
                 writeln!(output, "{}  Version: {}", i, s.version())?;
+                match s {
+                    packet::SEIP::V1(_) => (),
+                    packet::SEIP::V2(s) => {
+                        writeln!(output, "{}  Symmetric algo: {}", i, s.symmetric_algo())?;
+                        writeln!(output, "{}  AEAD algo: {}", i, s.aead())?;
+                        writeln!(output, "{}  Chunk size: {}", i, s.chunk_size())?;
+                        writeln!(output, "{}  Salt: {}", i, hex::encode(s.salt()))?;
+                    }
+                    _ => (),
+                }
             }
 
             MDC(m) => {
@@ -796,29 +572,29 @@ impl PacketDumper {
                     i,
                     hex::encode(m.computed_digest())
                 )?;
+                writeln!(output, "{}  Valid: {}", i, m.valid())?;
             }
 
-            AED(a) => {
-                writeln!(output, "{}  Version: {}", i, a.version())?;
-                writeln!(output, "{}  Symmetric algo: {}", i, a.symmetric_algo())?;
-                writeln!(output, "{}  AEAD: {}", i, a.aead())?;
-                writeln!(output, "{}  Chunk size: {}", i, a.chunk_size())?;
-                writeln!(output, "{}  IV: {}", i, hex::encode(a.iv()))?;
+            Padding(_) => {
+                // Nothing to do.
             }
 
             // openpgp::Packet is non-exhaustive.
             u => writeln!(output, "{}    Unknown variant: {:?}", i, u)?,
         }
 
-        if let Some(fields) = additional_fields {
-            for field in fields {
-                writeln!(output, "{}  {}", i, field)?;
-            }
+        for field in additional_fields {
+            writeln!(output, "{}  {}", i, field)?;
         }
 
         writeln!(output, "{}", i)?;
 
         if let Some(map) = map {
+            if map.iter().next().is_none() {
+                // There is no data, we cannot dump anything.
+                return Ok(());
+            }
+
             let mut hd = hex::Dumper::new(
                 output,
                 self.indentation_for_hexdump(
@@ -832,7 +608,7 @@ impl PacketDumper {
                             }
                         })
                         .max()
-                        .expect("we always have one entry"),
+                        .expect("we checked that there is one entry"),
                 ),
             );
 
@@ -846,6 +622,271 @@ impl PacketDumper {
 
             let output = hd.into_inner();
             writeln!(output, "{}", i)?;
+        }
+
+        Ok(())
+    }
+
+    /// Dumps the given key packet.
+    fn dump_key<P, R>(&self, output: &mut dyn io::Write, i: &str, k: &Key<P, R>) -> Result<()>
+    where
+        P: key::KeyParts,
+        R: key::KeyRole,
+    {
+        self.dump_key_internal(output, i, k.parts_as_unspecified().role_as_unspecified())
+    }
+
+    /// Dumps the given key packet, prevents monomorphization of this
+    /// big function.
+    fn dump_key_internal(
+        &self,
+        output: &mut dyn io::Write,
+        i: &str,
+        k: &Key<key::UnspecifiedParts, key::UnspecifiedRole>,
+    ) -> Result<()> {
+        writeln!(output, "{}  Version: {}", i, k.version())?;
+        writeln!(
+            output,
+            "{}  Creation time: {}",
+            i,
+            k.creation_time().convert()
+        )?;
+        writeln!(output, "{}  Pk algo: {}", i, k.pk_algo())?;
+        if let Some(bits) = k.mpis().bits() {
+            writeln!(output, "{}  Pk size: {} bits", i, bits)?;
+        }
+        writeln!(output, "{}  Fingerprint: {}", i, k.fingerprint())?;
+        writeln!(output, "{}  KeyID: {}", i, k.keyid())?;
+        if self.mpis {
+            writeln!(output, "{}", i)?;
+            writeln!(output, "{}  Public Key:", i)?;
+
+            let ii = format!("{}    ", i);
+            match k.mpis() {
+                mpi::PublicKey::X25519 { u } => self.dump_mpis(output, &ii, &[u], &["u"])?,
+                mpi::PublicKey::X448 { u } => self.dump_mpis(output, &ii, &[&u[..]], &["u"])?,
+                mpi::PublicKey::Ed25519 { a } => self.dump_mpis(output, &ii, &[a], &["a"])?,
+                mpi::PublicKey::Ed448 { a } => self.dump_mpis(output, &ii, &[&a[..]], &["a"])?,
+                mpi::PublicKey::RSA { e, n } => {
+                    self.dump_mpis(output, &ii, &[e.value(), n.value()], &["e", "n"])?
+                }
+                mpi::PublicKey::DSA { p, q, g, y } => self.dump_mpis(
+                    output,
+                    &ii,
+                    &[p.value(), q.value(), g.value(), y.value()],
+                    &["p", "q", "g", "y"],
+                )?,
+                mpi::PublicKey::ElGamal { p, g, y } => self.dump_mpis(
+                    output,
+                    &ii,
+                    &[p.value(), g.value(), y.value()],
+                    &["p", "g", "y"],
+                )?,
+                mpi::PublicKey::EdDSA { curve, q } => {
+                    writeln!(output, "{}  Curve: {}", ii, curve)?;
+                    self.dump_mpis(output, &ii, &[q.value()], &["q"])?;
+                }
+                mpi::PublicKey::ECDSA { curve, q } => {
+                    writeln!(output, "{}  Curve: {}", ii, curve)?;
+                    self.dump_mpis(output, &ii, &[q.value()], &["q"])?;
+                }
+                mpi::PublicKey::ECDH {
+                    curve,
+                    q,
+                    hash,
+                    sym,
+                } => {
+                    writeln!(output, "{}  Curve: {}", ii, curve)?;
+                    writeln!(output, "{}  KDF hash algo: {}", ii, hash)?;
+                    writeln!(output, "{}  KEK symmetric algo: {}", ii, sym)?;
+                    self.dump_mpis(output, &ii, &[q.value()], &["q"])?;
+                }
+                mpi::PublicKey::Unknown { mpis, rest } => {
+                    let keys: Vec<String> = (0..mpis.len()).map(|i| format!("mpi{}", i)).collect();
+                    self.dump_mpis(
+                        output,
+                        &ii,
+                        &mpis
+                            .iter()
+                            .map(|m| m.value().iter().as_slice())
+                            .collect::<Vec<_>>()[..],
+                        &keys.iter().map(|k| k.as_str()).collect::<Vec<_>>()[..],
+                    )?;
+
+                    self.dump_mpis(output, &ii, &[&rest[..]], &["rest"])?;
+                }
+
+                // crypto::mpi:Publickey is non-exhaustive
+                u => writeln!(output, "{}Unknown variant: {:?}", ii, u)?,
+            }
+        }
+
+        if let Some(secrets) = k.optional_secret() {
+            writeln!(output, "{}", i)?;
+            writeln!(output, "{}  Secret Key:", i)?;
+
+            let ii = format!("{}    ", i);
+            match secrets {
+                SecretKeyMaterial::Unencrypted(u) => {
+                    writeln!(output, "{}", i)?;
+                    writeln!(output, "{}  Unencrypted", ii)?;
+                    if self.mpis {
+                        u.map(|mpis| -> Result<()> {
+                            match mpis {
+                                mpi::SecretKeyMaterial::X25519 { x } => {
+                                    self.dump_mpis(output, &ii, &[x], &["x"])?
+                                }
+                                mpi::SecretKeyMaterial::X448 { x } => {
+                                    self.dump_mpis(output, &ii, &[&x[..]], &["x"])?
+                                }
+                                mpi::SecretKeyMaterial::Ed25519 { x } => {
+                                    self.dump_mpis(output, &ii, &[x], &["x"])?
+                                }
+                                mpi::SecretKeyMaterial::Ed448 { x } => {
+                                    self.dump_mpis(output, &ii, &[&x[..]], &["x"])?
+                                }
+                                mpi::SecretKeyMaterial::RSA { d, p, q, u } => self.dump_mpis(
+                                    output,
+                                    &ii,
+                                    &[d.value(), p.value(), q.value(), u.value()],
+                                    &["d", "p", "q", "u"],
+                                )?,
+                                mpi::SecretKeyMaterial::DSA { x } => {
+                                    self.dump_mpis(output, &ii, &[x.value()], &["x"])?
+                                }
+                                mpi::SecretKeyMaterial::ElGamal { x } => {
+                                    self.dump_mpis(output, &ii, &[x.value()], &["x"])?
+                                }
+                                mpi::SecretKeyMaterial::EdDSA { scalar } => {
+                                    self.dump_mpis(output, &ii, &[scalar.value()], &["scalar"])?
+                                }
+                                mpi::SecretKeyMaterial::ECDSA { scalar } => {
+                                    self.dump_mpis(output, &ii, &[scalar.value()], &["scalar"])?
+                                }
+                                mpi::SecretKeyMaterial::ECDH { scalar } => {
+                                    self.dump_mpis(output, &ii, &[scalar.value()], &["scalar"])?
+                                }
+                                mpi::SecretKeyMaterial::Unknown { mpis, rest } => {
+                                    let keys: Vec<String> =
+                                        (0..mpis.len()).map(|i| format!("mpi{}", i)).collect();
+                                    self.dump_mpis(
+                                        output,
+                                        &ii,
+                                        &mpis
+                                            .iter()
+                                            .map(|m| m.value().iter().as_slice())
+                                            .collect::<Vec<_>>()[..],
+                                        &keys.iter().map(|k| k.as_str()).collect::<Vec<_>>()[..],
+                                    )?;
+
+                                    self.dump_mpis(output, &ii, &[rest], &["rest"])?;
+                                }
+
+                                // crypto::mpi::SecretKeyMaterial is non-exhaustive.
+                                u => writeln!(output, "{}Unknown variant: {:?}", ii, u)?,
+                            }
+                            Ok(())
+                        })?;
+                    }
+                }
+                SecretKeyMaterial::Encrypted(e) => {
+                    writeln!(output, "{}", i)?;
+                    writeln!(output, "{}  Encrypted", ii)?;
+                    write!(output, "{}  S2K: ", ii)?;
+                    self.dump_s2k(output, &ii, e.s2k())?;
+                    writeln!(output, "{}  Sym. algo: {}", ii, e.algo())?;
+                    if self.mpis {
+                        if let Ok(ciphertext) = e.ciphertext() {
+                            self.dump_mpis(output, &ii, &[ciphertext], &["ciphertext"])?;
+                        }
+                    }
+                }
+            }
+        }
+
+        Ok(())
+    }
+
+    pub fn dump_signature(&self, output: &mut dyn io::Write, i: &str, s: &Signature) -> Result<()> {
+        writeln!(output, "{}  Version: {}", i, s.version())?;
+        writeln!(output, "{}  Type: {}", i, s.typ())?;
+        writeln!(output, "{}  Pk algo: {}", i, s.pk_algo())?;
+        writeln!(output, "{}  Hash algo: {}", i, s.hash_algo())?;
+        if s.hashed_area().iter().count() > 0 {
+            writeln!(output, "{}  Hashed area:", i)?;
+            for pkt in s.hashed_area().iter() {
+                self.dump_subpacket(output, i, pkt, s)?;
+            }
+        }
+        if s.unhashed_area().iter().count() > 0 {
+            writeln!(output, "{}  Unhashed area:", i)?;
+            for pkt in s.unhashed_area().iter() {
+                self.dump_subpacket(output, i, pkt, s)?;
+            }
+        }
+        writeln!(
+            output,
+            "{}  Digest prefix: {}",
+            i,
+            hex::encode(s.digest_prefix())
+        )?;
+        if let packet::Signature::V6(s) = s {
+            writeln!(output, "{}  Salt: {}", i, hex::encode(s.salt()))?;
+        }
+        write!(output, "{}  Level: {} ", i, s.level())?;
+        match s.level() {
+            0 => writeln!(output, "(signature over data)")?,
+            1 => writeln!(
+                output,
+                "(notarization over signatures \
+                                   level 0 and data)"
+            )?,
+            n => writeln!(
+                output,
+                "(notarization over signatures \
+                                   level <= {} and data)",
+                n - 1
+            )?,
+        }
+        if self.mpis {
+            writeln!(output, "{}", i)?;
+            writeln!(output, "{}  Signature:", i)?;
+
+            let ii = format!("{}    ", i);
+            match s.mpis() {
+                mpi::Signature::Ed25519 { s } => self.dump_mpis(output, &ii, &[&s[..]], &["s"])?,
+                mpi::Signature::Ed448 { s } => self.dump_mpis(output, &ii, &[&s[..]], &["s"])?,
+                mpi::Signature::RSA { s } => self.dump_mpis(output, &ii, &[s.value()], &["s"])?,
+                mpi::Signature::DSA { r, s } => {
+                    self.dump_mpis(output, &ii, &[r.value(), s.value()], &["r", "s"])?
+                }
+                mpi::Signature::ElGamal { r, s } => {
+                    self.dump_mpis(output, &ii, &[r.value(), s.value()], &["r", "s"])?
+                }
+                mpi::Signature::EdDSA { r, s } => {
+                    self.dump_mpis(output, &ii, &[r.value(), s.value()], &["r", "s"])?
+                }
+                mpi::Signature::ECDSA { r, s } => {
+                    self.dump_mpis(output, &ii, &[r.value(), s.value()], &["r", "s"])?
+                }
+                mpi::Signature::Unknown { mpis, rest } => {
+                    let keys: Vec<String> = (0..mpis.len()).map(|i| format!("mpi{}", i)).collect();
+                    self.dump_mpis(
+                        output,
+                        &ii,
+                        &mpis
+                            .iter()
+                            .map(|m| m.value().iter().as_slice())
+                            .collect::<Vec<_>>()[..],
+                        &keys.iter().map(|k| k.as_str()).collect::<Vec<_>>()[..],
+                    )?;
+
+                    self.dump_mpis(output, &ii, &[&rest[..]], &["rest"])?;
+                }
+
+                // crypto::mpi::Signature is non-exhaustive.
+                u => writeln!(output, "{}Unknown variant: {:?}", ii, u)?,
+            }
         }
 
         Ok(())
@@ -869,6 +910,7 @@ impl PacketDumper {
             Ok(())
         };
 
+        #[allow(deprecated)]
         match s.value() {
             Unknown { body, .. } => {
                 writeln!(
@@ -933,7 +975,9 @@ impl PacketDumper {
                     write!(output, ", sensitive")?;
                 }
             }
-            Issuer(is) => write!(output, "{}    Issuer: {}", i, is)?,
+            Issuer(is) => {
+                writeln!(output, "{}    Issuer: {}", i, is)?;
+            }
             NotationData(n) => {
                 if n.flags().human_readable() {
                     write!(output, "{}    Notation: {}", i, n)?;
@@ -993,17 +1037,14 @@ impl PacketDumper {
                 i,
                 String::from_utf8_lossy(u)
             )?,
-            ReasonForRevocation { code, reason } => {
-                let reason = String::from_utf8_lossy(reason);
-                write!(
-                    output,
-                    "{}    Reason for revocation: {}{}{}",
-                    i,
-                    code,
-                    if reason.is_empty() { "" } else { ", " },
-                    reason
-                )?
-            }
+            ReasonForRevocation { code, reason } => write!(
+                output,
+                "{}    Reason for revocation: {}{}{}",
+                i,
+                code,
+                if !reason.is_empty() { ", " } else { "" },
+                String::from_utf8_lossy(reason)
+            )?,
             Features(f) => write!(output, "{}    Features: {:?}", i, f)?,
             SignatureTarget {
                 pk_algo,
@@ -1022,19 +1063,13 @@ impl PacketDumper {
             {
                 write!(output, "{}    Embedded signature: ", i)?
             }
-            IssuerFingerprint(fp) => write!(output, "{}    Issuer Fingerprint: {}", i, fp)?,
-            PreferredAEADAlgorithms(c) => write!(
-                output,
-                "{}    AEAD preferences: {}",
-                i,
-                c.iter()
-                    .map(|c| format!("{:?}", c))
-                    .collect::<Vec<String>>()
-                    .join(", ")
-            )?,
+            IssuerFingerprint(fp) => {
+                writeln!(output, "{}    Issuer Fingerprint: {}", i, fp)?;
+            }
+
             IntendedRecipient(fp) => write!(output, "{}    Intended Recipient: {}", i, fp)?,
-            AttestedCertifications(digests) => {
-                write!(output, "{}    Attested Certifications:", i)?;
+            ApprovedCertifications(digests) => {
+                write!(output, "{}    Approved Certifications:", i)?;
                 if digests.is_empty() {
                     writeln!(output, " None")?;
                 } else {
@@ -1044,6 +1079,15 @@ impl PacketDumper {
                     }
                 }
             }
+            PreferredAEADCiphersuites(p) => write!(
+                output,
+                "{}    AEAD preferences: {}",
+                i,
+                p.iter()
+                    .map(|(symm, aead)| format!("{:?}+{:?}", symm, aead))
+                    .collect::<Vec<String>>()
+                    .join(", ")
+            )?,
 
             // SubpacketValue is non-exhaustive.
             u => writeln!(output, "{}    Unknown variant: {:?}", i, u)?,
@@ -1059,7 +1103,7 @@ impl PacketDumper {
                 writeln!(output)?;
                 let indent = format!("{}      ", i);
                 write!(output, "{}", indent)?;
-                self.dump_packet(output, &indent, None, &sig.clone().into(), None, None)?;
+                self.dump_signature(output, &indent, sig)?;
             }
             _ => {
                 if s.critical() {
@@ -1076,6 +1120,9 @@ impl PacketDumper {
         use self::S2K::*;
         #[allow(deprecated)]
         match s2k {
+            Implicit => {
+                writeln!(output, "Implicit")?;
+            }
             Simple { hash } => {
                 writeln!(output, "Simple")?;
                 writeln!(output, "{}    Hash: {}", i, hash)?;
@@ -1094,6 +1141,19 @@ impl PacketDumper {
                 writeln!(output, "{}    Hash: {}", i, hash)?;
                 writeln!(output, "{}    Salt: {}", i, hex::encode(salt))?;
                 writeln!(output, "{}    Hash bytes: {}", i, hash_bytes)?;
+            }
+            Argon2 { salt, t, p, m } => {
+                writeln!(output, "Argon2")?;
+                writeln!(output, "{}    Salt: {}", i, hex::encode(salt))?;
+                writeln!(output, "{}    Passes: {}", i, t)?;
+                writeln!(output, "{}    Parallelism: {}", i, p)?;
+                writeln!(
+                    output,
+                    "{}    Memory: {} ({} KiB)",
+                    i,
+                    m,
+                    2usize.pow((*m).into())
+                )?;
             }
             Private { tag, parameters } => {
                 writeln!(output, "Private")?;

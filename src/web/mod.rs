@@ -437,11 +437,12 @@ pub mod tests {
 
                 assert!(body.contains("info:1:1"));
                 let primary_fpr = tpk.fingerprint().to_hex();
-                let algo: u8 = tpk.primary_key().pk_algo().into();
+                let algo: u8 = tpk.primary_key().key().pk_algo().into();
                 assert!(body.contains(&format!("pub:{}:{}:", primary_fpr, algo)));
 
                 let creation_time = tpk
                     .primary_key()
+                    .key()
                     .creation_time()
                     .duration_since(SystemTime::UNIX_EPOCH)
                     .unwrap()

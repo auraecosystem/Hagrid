@@ -4,7 +4,8 @@ use std::convert::TryFrom;
 use std::str::FromStr;
 
 use sequoia_openpgp::{
-    Cert, packet::UserID, parse::Parse, serialize::SerializeInto, types::KeyFlags,
+    Cert, cert::amalgamation::ValidateAmalgamation, packet::UserID, parse::Parse,
+    serialize::SerializeInto, types::KeyFlags,
 };
 
 use chrono::prelude::Utc;
@@ -200,7 +201,7 @@ pub trait Database<'a>: Sync + Send {
     /// 5. Move full and published temporary Cert to their location
     /// 6. Update all symlinks
     fn merge(&'a self, new_tpk: Cert) -> anyhow::Result<ImportResult> {
-        let fpr_primary = Fingerprint::try_from(new_tpk.primary_key().fingerprint())?;
+        let fpr_primary = Fingerprint::try_from(new_tpk.primary_key().key().fingerprint())?;
 
         let tx = self.transaction()?;
 
@@ -704,7 +705,7 @@ pub fn tpk_get_linkable_fprs(tpk: &Cert) -> Vec<Fingerprint> {
                 (
                     fpr,
                     bundle
-                        .binding_signature(&POLICY, None)
+                        .with_policy(&POLICY, None)
                         .ok()
                         .and_then(|sig| sig.key_flags()),
                 )
