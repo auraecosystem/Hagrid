@@ -6,8 +6,9 @@
   outputs = { self, nixpkgs, utils }:
     utils.lib.eachDefaultSystem (system: let
       pkgs = nixpkgs.legacyPackages."${system}";
+      commitShaShort = if self ? rev then (pkgs.lib.substring 0 10 self.rev) else self.dirtyShortRev;
     in rec {
-      packages.hagrid = pkgs.callPackage ./. { };
+      packages.hagrid = pkgs.callPackage ./. { inherit commitShaShort; };
       packages.wkdDomainChecker = pkgs.callPackage ./wkd-domain-checker/. { };
 
       packages.default = packages.hagrid;

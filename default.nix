@@ -1,4 +1,4 @@
-{ lib, rustPlatform, sqlite, openssl, gettext, pkg-config }:
+{ lib, rustPlatform, sqlite, openssl, gettext, pkg-config, commitShaShort ? "" }:
 
 rustPlatform.buildRustPackage rec {
   pname = "hagrid";
@@ -25,6 +25,8 @@ rustPlatform.buildRustPackage rec {
     sqlite
     openssl
   ];
+
+  COMMIT_SHA_SHORT = commitShaShort;
 
   meta = with lib; {
     description = "A verifying keyserver";

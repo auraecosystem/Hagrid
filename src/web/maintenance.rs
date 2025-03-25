@@ -10,6 +10,8 @@ use std::path::PathBuf;
 
 use crate::web::MyResponse;
 
+use super::util::get_commit_sha;
+
 pub struct MaintenanceMode {
     maintenance_file: PathBuf,
 }
@@ -98,7 +100,7 @@ pub fn maintenance_error_web(message: String, i18n: I18n) -> MyResponse {
     let ctx = templates::MaintenanceMode {
         message,
         version: env!("VERGEN_SEMVER").to_string(),
-        commit: env!("VERGEN_SHA_SHORT").to_string(),
+        commit: get_commit_sha(),
         lang: i18n.lang.to_owned(),
     };
     MyResponse::Maintenance(Template::render("maintenance", ctx))

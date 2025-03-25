@@ -13,7 +13,9 @@ use rocket_prometheus::PrometheusMetrics;
 use gettext_macros::{compile_i18n, include_i18n};
 
 use serde::Serialize;
+use util::get_commit_sha;
 
+use std::env;
 use std::path::PathBuf;
 
 use crate::counters;
@@ -34,6 +36,7 @@ mod debug_web;
 mod hkp;
 mod maintenance;
 mod manage;
+mod util;
 mod vks;
 mod vks_api;
 mod vks_web;
@@ -155,7 +158,7 @@ impl MyResponse {
         let ctx = templates::FiveHundred {
             internal_error: e.to_string(),
             version: env!("CARGO_PKG_VERSION").to_string(),
-            commit: env!("VERGEN_SHA_SHORT").to_string(),
+            commit: get_commit_sha(),
             lang: "en".to_string(),
         };
         MyResponse::ServerError(Template::render("500", ctx))
@@ -206,7 +209,7 @@ impl MyResponse {
 }
 
 mod templates {
-    use super::{I18n, RequestOrigin};
+    use super::{util::get_commit_sha, I18n, RequestOrigin};
 
     #[derive(Serialize)]
     pub struct FiveHundred {
@@ -245,7 +248,7 @@ mod templates {
             Self {
                 error: None,
                 version: env!("CARGO_PKG_VERSION").to_string(),
-                commit: env!("VERGEN_SHA_SHORT").to_string(),
+                commit: get_commit_sha(),
                 base_uri: origin.get_base_uri().to_string(),
                 page,
                 lang: i18n.lang.to_string(),
