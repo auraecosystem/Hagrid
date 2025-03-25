@@ -2,7 +2,7 @@
 
 rustPlatform.buildRustPackage rec {
   pname = "hagrid";
-  version = "1.0.0";
+  version = "2.0.1";
 
   src = ./.;
   cargoLock = {
