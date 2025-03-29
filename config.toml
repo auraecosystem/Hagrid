@@ -1,0 +1,11 @@
+# Zola configuration file
+# https://www.getzola.org/documentation/getting-started/configuration/
+
+title = "keys.openpgp.org"
+
+# change with --base-url
+base_url = "https://keys.openpgp.org"
+
+generate_feeds = true
+feed_filenames = ["atom.xml"]
+
