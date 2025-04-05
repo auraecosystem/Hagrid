@@ -12,6 +12,7 @@ feed_filenames = ["atom.xml"]
 [extra]
 menu = [
   "about/_index.md",
+  "about/usage.md",
   "about/faq.md",
   "about/privacy.md",
 ]
