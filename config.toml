@@ -9,3 +9,6 @@ base_url = "https://keys.openpgp.org"
 generate_feeds = true
 feed_filenames = ["atom.xml"]
 
+[extra]
+menu = [
+]

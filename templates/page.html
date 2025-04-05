@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="about {%- if page %} {{ page.slug }}{%- endif -%}">
+{% include "partials/menu.html" %}
+{% if page %}{{ page.content | safe }}{% elif section %}{{ section.content | safe }}{% endif %}
+</div>
+{% endblock content %}
