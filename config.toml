@@ -12,4 +12,5 @@ feed_filenames = ["atom.xml"]
 [extra]
 menu = [
   "about/_index.md",
+  "about/privacy.md",
 ]
