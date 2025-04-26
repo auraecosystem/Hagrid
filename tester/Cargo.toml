@@ -2,6 +2,7 @@
 name = "tester"
 version = "0.1.0"
 authors = ["Vincent Breitmoser <look@my.amazin.horse>"]
+edition = "2024"
 
 [dependencies]
 anyhow = "1"

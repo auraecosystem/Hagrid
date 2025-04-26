@@ -2,6 +2,7 @@
 name = "hagrid-database"
 version = "0.1.0"
 authors = ["Kai Michaelis <kai@sequoia-pgp.org>"]
+edition = "2024"
 
 [dependencies]
 anyhow = "1"

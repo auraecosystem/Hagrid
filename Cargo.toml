@@ -4,7 +4,7 @@ version = "2.0.1"
 authors = ["Vincent Breitmoser <look@my.amazin.horse>", "Kai Michaelis <kai@sequoia-pgp.org>", "Justus Winter <justus@sequoia-pgp.org>"]
 build = "build.rs"
 default-run = "hagrid"
-edition = "2018"
+edition = "2024"
 
 [workspace]
 members = [
