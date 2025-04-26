@@ -12,17 +12,17 @@ use std::time::SystemTime;
 use tempfile;
 use url::form_urlencoded;
 
-use sync::FlockMutexGuard;
-use types::{Email, Fingerprint, KeyID};
+use crate::sync::FlockMutexGuard;
+use crate::types::{Email, Fingerprint, KeyID};
 use Result;
-use {Database, Query};
+use crate::{Database, Query};
 
-use wkd;
+use crate::wkd;
 
 use tempfile::NamedTempFile;
 
 use openpgp::Cert;
-use openpgp_utils::POLICY;
+use crate::openpgp_utils::POLICY;
 
 use crate::DatabaseTransaction;
 

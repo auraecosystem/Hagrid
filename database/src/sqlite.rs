@@ -8,9 +8,9 @@ use std::str::FromStr;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use openpgp::policy::StandardPolicy;
-use types::{Email, Fingerprint, KeyID};
+use crate::types::{Email, Fingerprint, KeyID};
 use Result;
-use {Database, Query};
+use crate::{Database, Query};
 
 use openpgp::Cert;
 

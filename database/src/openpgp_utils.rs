@@ -6,7 +6,7 @@ use openpgp::{
     types::RevocationStatus, Cert,
 };
 
-use Email;
+use crate::Email;
 
 pub const POLICY: StandardPolicy = StandardPolicy::new();
 

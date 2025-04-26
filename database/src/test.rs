@@ -26,14 +26,13 @@ use openpgp::{
     types::RevocationStatus,
     Cert, Packet,
 };
-use types::{Email, Fingerprint, KeyID};
-use Database;
-use Query;
+use crate::types::{Email, Fingerprint, KeyID};
+use crate::{Database, Query};
 
-use openpgp_utils::POLICY;
+use crate::openpgp_utils::POLICY;
 
-use EmailAddressStatus;
-use TpkStatus;
+use crate::EmailAddressStatus;
+use crate::TpkStatus;
 
 use crate::DatabaseTransaction;
 
