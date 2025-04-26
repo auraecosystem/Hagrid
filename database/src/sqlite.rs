@@ -9,7 +9,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use openpgp::policy::StandardPolicy;
 use crate::types::{Email, Fingerprint, KeyID};
-use Result;
+use crate::Result;
 use crate::{Database, Query};
 
 use openpgp::Cert;

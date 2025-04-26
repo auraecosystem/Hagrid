@@ -14,7 +14,7 @@ use url::form_urlencoded;
 
 use crate::sync::FlockMutexGuard;
 use crate::types::{Email, Fingerprint, KeyID};
-use Result;
+use crate::Result;
 use crate::{Database, Query};
 
 use crate::wkd;

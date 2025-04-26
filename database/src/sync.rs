@@ -4,7 +4,7 @@ use std::path::Path;
 
 use fs2::FileExt;
 
-use Result;
+use crate::Result;
 
 /// A minimalistic flock-based mutex.
 ///

@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use std::str;
 
-use Result;
+use crate::Result;
 
 pub struct StatefulTokens {
     token_dir: PathBuf,

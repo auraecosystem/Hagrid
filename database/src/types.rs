@@ -12,7 +12,7 @@ use r2d2_sqlite::rusqlite::types::FromSqlResult;
 use r2d2_sqlite::rusqlite::types::ToSql;
 use r2d2_sqlite::rusqlite::types::ValueRef;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
-use Result;
+use crate::Result;
 
 /// Holds a normalized email address.
 ///
