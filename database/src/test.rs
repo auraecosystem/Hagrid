@@ -1518,7 +1518,7 @@ fn cert_without_uid(cert: Cert, removed_uid: &UserID) -> Cert {
         .into_packet_pile()
         .into_children()
         .filter(|pkt| match pkt {
-            Packet::UserID(ref uid) => uid != removed_uid,
+            Packet::UserID(uid) => uid != removed_uid,
             _ => true,
         });
     Cert::from_packets(packets).unwrap()

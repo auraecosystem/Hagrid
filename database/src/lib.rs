@@ -191,9 +191,9 @@ pub trait Database<'a>: Sync + Send {
     fn lookup(&self, term: &Query) -> Result<Option<Cert>> {
         use self::Query::*;
         let armored = match term {
-            ByFingerprint(ref fp) => self.by_fpr(fp),
-            ByKeyID(ref keyid) => self.by_kid(keyid),
-            ByEmail(ref email) => self.by_email(email),
+            ByFingerprint(fp) => self.by_fpr(fp),
+            ByKeyID(keyid) => self.by_kid(keyid),
+            ByEmail(email) => self.by_email(email),
             _ => None,
         };
 

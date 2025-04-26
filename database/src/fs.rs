@@ -549,9 +549,9 @@ impl<'a> Database<'a> for Filesystem {
     fn lookup_primary_fingerprint(&self, term: &Query) -> Option<Fingerprint> {
         use super::Query::*;
         let path = match term {
-            ByFingerprint(ref fp) => self.link_by_fingerprint(fp),
-            ByKeyID(ref keyid) => self.link_by_keyid(keyid),
-            ByEmail(ref email) => self.link_by_email(email),
+            ByFingerprint(fp) => self.link_by_fingerprint(fp),
+            ByKeyID(keyid) => self.link_by_keyid(keyid),
+            ByEmail(email) => self.link_by_email(email),
             _ => return None,
         };
         path.read_link()

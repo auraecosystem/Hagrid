@@ -275,17 +275,17 @@ impl<'a> Database<'a> for Sqlite {
 
         let conn = self.pool.get().unwrap();
         match term {
-            ByFingerprint(ref fp) => query_simple(
+            ByFingerprint(fp) => query_simple(
                 &conn,
                 "SELECT primary_fingerprint FROM cert_identifiers WHERE fingerprint = ?1",
                 params![fp],
             ),
-            ByKeyID(ref keyid) => query_simple(
+            ByKeyID(keyid) => query_simple(
                 &conn,
                 "SELECT primary_fingerprint FROM cert_identifiers WHERE keyid = ?1",
                 params![keyid],
             ),
-            ByEmail(ref email) => query_simple(
+            ByEmail(email) => query_simple(
                 &conn,
                 "SELECT primary_fingerprint FROM emails WHERE email = ?1",
                 params![email],

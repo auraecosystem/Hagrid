@@ -76,7 +76,7 @@ fn delete(db: &KeyDatabase, query: &Query, all_bindings: bool, mut all: bool) ->
     // First, delete the bindings.
     if all_bindings || all {
         results.push(("all bindings".into(), db.set_email_unpublished_all(&fp)));
-    } else if let Query::ByEmail(ref email) = query {
+    } else if let Query::ByEmail(email) = query {
         results.push((email.to_string(), db.set_email_unpublished(&fp, email)));
     } else {
         unreachable!()

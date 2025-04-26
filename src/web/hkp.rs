@@ -34,10 +34,10 @@ pub enum Hkp {
 impl fmt::Display for Hkp {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self {
-            Hkp::Fingerprint { ref fpr, .. } => write!(f, "{}", fpr),
-            Hkp::KeyID { ref keyid, .. } => write!(f, "{}", keyid),
-            Hkp::Email { ref email, .. } => write!(f, "{}", email),
-            Hkp::ShortKeyID { ref query, .. } => write!(f, "{}", query),
+            Hkp::Fingerprint { fpr, .. } => write!(f, "{}", fpr),
+            Hkp::KeyID { keyid, .. } => write!(f, "{}", keyid),
+            Hkp::Email { email, .. } => write!(f, "{}", email),
+            Hkp::ShortKeyID { query, .. } => write!(f, "{}", query),
         }
     }
 }

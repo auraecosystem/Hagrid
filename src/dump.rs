@@ -465,7 +465,7 @@ impl PacketDumper {
 
                 let ii = format!("{}    ", i);
                 match secrets {
-                    SecretKeyMaterial::Unencrypted(ref u) => {
+                    SecretKeyMaterial::Unencrypted(u) => {
                         writeln!(output, "{}", i)?;
                         writeln!(output, "{}  Unencrypted", ii)?;
                         if pd.mpis {
@@ -514,7 +514,7 @@ impl PacketDumper {
                             })?;
                         }
                     }
-                    SecretKeyMaterial::Encrypted(ref e) => {
+                    SecretKeyMaterial::Encrypted(e) => {
                         writeln!(output, "{}", i)?;
                         writeln!(output, "{}  Encrypted", ii)?;
                         write!(output, "{}  S2K: ", ii)?;
@@ -533,17 +533,17 @@ impl PacketDumper {
         }
 
         match p {
-            Unknown(ref u) => {
+            Unknown(u) => {
                 writeln!(output, "{}  Tag: {}", i, u.tag())?;
                 writeln!(output, "{}  Error: {}", i, u.error())?;
             }
 
-            PublicKey(ref k) => dump_key(self, output, i, k)?,
-            PublicSubkey(ref k) => dump_key(self, output, i, k)?,
-            SecretKey(ref k) => dump_key(self, output, i, k)?,
-            SecretSubkey(ref k) => dump_key(self, output, i, k)?,
+            PublicKey(k) => dump_key(self, output, i, k)?,
+            PublicSubkey(k) => dump_key(self, output, i, k)?,
+            SecretKey(k) => dump_key(self, output, i, k)?,
+            SecretSubkey(k) => dump_key(self, output, i, k)?,
 
-            Signature(ref s) => {
+            Signature(s) => {
                 writeln!(output, "{}  Version: {}", i, s.version())?;
                 writeln!(output, "{}  Type: {}", i, s.typ())?;
                 writeln!(output, "{}  Pk algo: {}", i, s.pk_algo())?;
@@ -624,7 +624,7 @@ impl PacketDumper {
                 }
             }
 
-            OnePassSig(ref o) => {
+            OnePassSig(o) => {
                 writeln!(output, "{}  Version: {}", i, o.version())?;
                 writeln!(output, "{}  Type: {}", i, o.typ())?;
                 writeln!(output, "{}  Pk algo: {}", i, o.pk_algo())?;
@@ -633,7 +633,7 @@ impl PacketDumper {
                 writeln!(output, "{}  Last: {}", i, o.last())?;
             }
 
-            Trust(ref p) => {
+            Trust(p) => {
                 writeln!(output, "{}  Value:", i)?;
                 let mut hd = hex::Dumper::new(
                     &mut output,
@@ -642,7 +642,7 @@ impl PacketDumper {
                 hd.write_ascii(p.value())?;
             }
 
-            UserID(ref u) => {
+            UserID(u) => {
                 writeln!(
                     output,
                     "{}  Value: {}",
@@ -651,7 +651,7 @@ impl PacketDumper {
                 )?;
             }
 
-            UserAttribute(ref u) => {
+            UserAttribute(u) => {
                 use self::openpgp::packet::user_attribute::{Image, Subpacket};
 
                 for subpacket in u.subpackets() {
@@ -689,7 +689,7 @@ impl PacketDumper {
 
             Marker(_) => {}
 
-            Literal(ref l) => {
+            Literal(l) => {
                 writeln!(output, "{}  Format: {}", i, l.format())?;
                 if let Some(filename) = l.filename() {
                     writeln!(
@@ -704,11 +704,11 @@ impl PacketDumper {
                 }
             }
 
-            CompressedData(ref c) => {
+            CompressedData(c) => {
                 writeln!(output, "{}  Algorithm: {}", i, c.algo())?;
             }
 
-            PKESK(ref p) => {
+            PKESK(p) => {
                 writeln!(output, "{}  Version: {}", i, p.version())?;
                 writeln!(output, "{}  Recipient: {}", i, p.recipient())?;
                 writeln!(output, "{}  Pk algo: {}", i, p.pk_algo())?;
@@ -749,10 +749,10 @@ impl PacketDumper {
                 }
             }
 
-            SKESK(ref s) => {
+            SKESK(s) => {
                 writeln!(output, "{}  Version: {}", i, s.version())?;
                 match s {
-                    self::openpgp::packet::SKESK::V4(ref s) => {
+                    self::openpgp::packet::SKESK::V4(s) => {
                         writeln!(output, "{}  Symmetric algo: {}", i, s.symmetric_algo())?;
                         write!(output, "{}  S2K: ", i)?;
                         self.dump_s2k(output, i, s.s2k())?;
@@ -761,7 +761,7 @@ impl PacketDumper {
                         }
                     }
 
-                    self::openpgp::packet::SKESK::V5(ref s) => {
+                    self::openpgp::packet::SKESK::V5(s) => {
                         writeln!(output, "{}  Symmetric algo: {}", i, s.symmetric_algo())?;
                         writeln!(output, "{}  AEAD: {}", i, s.aead_algo())?;
                         write!(output, "{}  S2K: ", i)?;
@@ -780,11 +780,11 @@ impl PacketDumper {
                 }
             }
 
-            SEIP(ref s) => {
+            SEIP(s) => {
                 writeln!(output, "{}  Version: {}", i, s.version())?;
             }
 
-            MDC(ref m) => {
+            MDC(m) => {
                 writeln!(output, "{}  Digest: {}", i, hex::encode(m.digest()))?;
                 writeln!(
                     output,
@@ -794,7 +794,7 @@ impl PacketDumper {
                 )?;
             }
 
-            AED(ref a) => {
+            AED(a) => {
                 writeln!(output, "{}  Version: {}", i, a.version())?;
                 writeln!(output, "{}  Symmetric algo: {}", i, a.symmetric_algo())?;
                 writeln!(output, "{}  AEAD: {}", i, a.aead())?;
@@ -903,7 +903,7 @@ impl PacketDumper {
                 "{}    Trust signature: level {} trust {}",
                 i, level, trust
             )?,
-            RegularExpression(ref r) => write!(
+            RegularExpression(r) => write!(
                 output,
                 "{}    Regular expression: {}",
                 i,
@@ -913,7 +913,7 @@ impl PacketDumper {
             KeyExpirationTime(t) => {
                 write!(output, "{}    Key expiration time: {}", i, t.convert())?
             }
-            PreferredSymmetricAlgorithms(ref c) => write!(
+            PreferredSymmetricAlgorithms(c) => write!(
                 output,
                 "{}    Symmetric algo preferences: {}",
                 i,
@@ -929,7 +929,7 @@ impl PacketDumper {
                     write!(output, ", sensitive")?;
                 }
             }
-            Issuer(ref is) => write!(output, "{}    Issuer: {}", i, is)?,
+            Issuer(is) => write!(output, "{}    Issuer: {}", i, is)?,
             NotationData(n) => {
                 if n.flags().human_readable() {
                     write!(output, "{}    Notation: {}", i, n)?;
@@ -950,7 +950,7 @@ impl PacketDumper {
                     hexdump_unknown(output, n.value())?;
                 }
             }
-            PreferredHashAlgorithms(ref h) => write!(
+            PreferredHashAlgorithms(h) => write!(
                 output,
                 "{}    Hash preferences: {}",
                 i,
@@ -959,7 +959,7 @@ impl PacketDumper {
                     .collect::<Vec<String>>()
                     .join(", ")
             )?,
-            PreferredCompressionAlgorithms(ref c) => write!(
+            PreferredCompressionAlgorithms(c) => write!(
                 output,
                 "{}    Compression preferences: {}",
                 i,
@@ -968,30 +968,30 @@ impl PacketDumper {
                     .collect::<Vec<String>>()
                     .join(", ")
             )?,
-            KeyServerPreferences(ref p) => {
+            KeyServerPreferences(p) => {
                 write!(output, "{}    Keyserver preferences: {:?}", i, p)?
             }
-            PreferredKeyServer(ref k) => write!(
+            PreferredKeyServer(k) => write!(
                 output,
                 "{}    Preferred keyserver: {}",
                 i,
                 String::from_utf8_lossy(k)
             )?,
             PrimaryUserID(p) => write!(output, "{}    Primary User ID: {}", i, p)?,
-            PolicyURI(ref p) => write!(
+            PolicyURI(p) => write!(
                 output,
                 "{}    Policy URI: {}",
                 i,
                 String::from_utf8_lossy(p)
             )?,
-            KeyFlags(ref k) => write!(output, "{}    Key flags: {:?}", i, k)?,
-            SignersUserID(ref u) => write!(
+            KeyFlags(k) => write!(output, "{}    Key flags: {:?}", i, k)?,
+            SignersUserID(u) => write!(
                 output,
                 "{}    Signer's User ID: {}",
                 i,
                 String::from_utf8_lossy(u)
             )?,
-            ReasonForRevocation { code, ref reason } => {
+            ReasonForRevocation { code, reason } => {
                 let reason = String::from_utf8_lossy(reason);
                 write!(
                     output,
@@ -1002,11 +1002,11 @@ impl PacketDumper {
                     reason
                 )?
             }
-            Features(ref f) => write!(output, "{}    Features: {:?}", i, f)?,
+            Features(f) => write!(output, "{}    Features: {:?}", i, f)?,
             SignatureTarget {
                 pk_algo,
                 hash_algo,
-                ref digest,
+                digest,
             } => write!(
                 output,
                 "{}    Signature target: {}, {}, {}",
@@ -1020,8 +1020,8 @@ impl PacketDumper {
             {
                 write!(output, "{}    Embedded signature: ", i)?
             }
-            IssuerFingerprint(ref fp) => write!(output, "{}    Issuer Fingerprint: {}", i, fp)?,
-            PreferredAEADAlgorithms(ref c) => write!(
+            IssuerFingerprint(fp) => write!(output, "{}    Issuer Fingerprint: {}", i, fp)?,
+            PreferredAEADAlgorithms(c) => write!(
                 output,
                 "{}    AEAD preferences: {}",
                 i,
@@ -1030,7 +1030,7 @@ impl PacketDumper {
                     .collect::<Vec<String>>()
                     .join(", ")
             )?,
-            IntendedRecipient(ref fp) => write!(output, "{}    Intended Recipient: {}", i, fp)?,
+            IntendedRecipient(fp) => write!(output, "{}    Intended Recipient: {}", i, fp)?,
             AttestedCertifications(digests) => {
                 write!(output, "{}    Attested Certifications:", i)?;
                 if digests.is_empty() {
@@ -1050,7 +1050,7 @@ impl PacketDumper {
         match s.value() {
             Unknown { .. } => (),
             NotationData { .. } => (),
-            EmbeddedSignature(ref sig) => {
+            EmbeddedSignature(sig) => {
                 if s.critical() {
                     write!(output, " (critical)")?;
                 }
@@ -1078,14 +1078,14 @@ impl PacketDumper {
                 writeln!(output, "Simple")?;
                 writeln!(output, "{}    Hash: {}", i, hash)?;
             }
-            Salted { hash, ref salt } => {
+            Salted { hash, salt } => {
                 writeln!(output, "Salted")?;
                 writeln!(output, "{}    Hash: {}", i, hash)?;
                 writeln!(output, "{}    Salt: {}", i, hex::encode(salt))?;
             }
             Iterated {
                 hash,
-                ref salt,
+                salt,
                 hash_bytes,
             } => {
                 writeln!(output, "Iterated")?;

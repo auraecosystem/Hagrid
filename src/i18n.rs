@@ -14,7 +14,7 @@ impl I18NHelper {
     }
 
     pub fn get_catalog(&self, lang: &str) -> &gettext::Catalog {
-        let (_, ref catalog) = self
+        let (_, catalog) = self
             .catalogs
             .iter()
             .find(|(candidate, _)| *candidate == lang)
