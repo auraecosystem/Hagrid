@@ -838,7 +838,7 @@ mod tests {
     use super::*;
     use openpgp::cert::CertBuilder;
     use tempfile::TempDir;
-    use test;
+    use crate::test;
 
     #[test]
     fn init() {

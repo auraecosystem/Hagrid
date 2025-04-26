@@ -488,7 +488,7 @@ mod tests {
     use super::*;
     use openpgp::cert::CertBuilder;
     use tempfile::TempDir;
-    use test;
+    use crate::test;
 
     const DATA_1: &str = "data, content doesn't matter";
     const DATA_2: &str = "other data, content doesn't matter";
