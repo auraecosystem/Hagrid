@@ -19,7 +19,7 @@ use database::{Database, EmailAddressStatus, ImportResult, KeyDatabase};
 
 use indicatif::{MultiProgress, ProgressBar, ProgressStyle};
 
-use HagridConfig;
+use crate::HagridConfig;
 
 // parsing TPKs takes time, so we benefit from some parallelism. however, the
 // database is locked during the entire merge operation, so we get diminishing
