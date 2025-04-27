@@ -3,7 +3,7 @@ use rocket::figment::Figment;
 use rocket::fs::NamedFile;
 use rocket::http::{Header, Status};
 use rocket::outcome::Outcome;
-use rocket::request;
+use rocket::{async_trait, request, get, routes};
 use rocket::response::status::Custom;
 use rocket::response::{Responder, Response};
 use rocket_dyn_templates::{Engines, Template};
@@ -27,8 +27,7 @@ use crate::template_helpers::TemplateOverrides;
 use crate::tokens;
 
 use crate::Result;
-use crate::database::types::Fingerprint;
-use crate::database::{Database, KeyDatabase, Query};
+use hagrid_database::{Database, KeyDatabase, Query, types::Fingerprint, StatefulTokens};
 
 use std::convert::TryInto;
 
@@ -209,6 +208,7 @@ impl MyResponse {
 }
 
 mod templates {
+    use serde_derive::Serialize;
     use super::{I18n, RequestOrigin, util::get_commit_sha};
 
     #[derive(Serialize)]
@@ -539,9 +539,9 @@ fn configure_hagrid_state(config: &Figment) -> Result<HagridState> {
     })
 }
 
-fn configure_stateful_token_service(config: &Figment) -> Result<database::StatefulTokens> {
+fn configure_stateful_token_service(config: &Figment) -> Result<StatefulTokens> {
     let token_dir: PathBuf = config.extract_inner("token_dir")?;
-    database::StatefulTokens::new(token_dir)
+    StatefulTokens::new(token_dir)
 }
 
 fn configure_stateless_token_service(config: &Figment) -> Result<tokens::Service> {
@@ -1115,7 +1115,7 @@ pub mod tests {
             &format!("/pks/lookup?op=get&options=mr&search={}", addr),
         );
 
-        let (wkd_hash, domain) = crate::database::wkd::encode_wkd(addr).unwrap();
+        let (wkd_hash, domain) = hagrid_database::wkd::encode_wkd(addr).unwrap();
         check_null_response(
             client,
             &format!("/.well-known/openpgpkey/{}/hu/{}", domain, wkd_hash),
@@ -1149,7 +1149,7 @@ pub mod tests {
         check_hr_response(client, &format!("/search?q={}", addr), tpk, nr_uids);
         check_hr_response_onion(client, &format!("/search?q={}", addr), tpk, nr_uids);
 
-        let (wkd_hash, domain) = crate::database::wkd::encode_wkd(addr).unwrap();
+        let (wkd_hash, domain) = hagrid_database::wkd::encode_wkd(addr).unwrap();
         check_wkd_response(
             client,
             &format!("/.well-known/openpgpkey/{}/hu/{}", domain, wkd_hash),

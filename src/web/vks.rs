@@ -1,9 +1,8 @@
 use crate::Result;
 
 use crate::counters;
-use crate::database::types::{Email, Fingerprint};
-use crate::database::{
-    Database, EmailAddressStatus, ImportResult, KeyDatabase, StatefulTokens, TpkStatus,
+use hagrid_database::{
+    Database, EmailAddressStatus, ImportResult, KeyDatabase, StatefulTokens, TpkStatus, types::{Email, Fingerprint}
 };
 use crate::mail;
 use crate::rate_limiter::RateLimiter;
@@ -21,10 +20,13 @@ use sequoia_openpgp::parse::{Dearmor, PacketParserBuilder, Parse};
 use std::collections::HashMap;
 use std::convert::TryFrom;
 use std::io::Read;
-
+use anyhow::anyhow;
+use serde_derive::{Deserialize, Serialize};
 use self::response::*;
 
 pub mod request {
+    use serde_derive::Deserialize;
+
     #[derive(Deserialize)]
     pub struct UploadRequest {
         pub keytext: String,
@@ -38,7 +40,10 @@ pub mod request {
 }
 
 pub mod response {
-    use crate::database::types::Email;
+    use hagrid_database::types::Email;
+
+    use std::collections::HashMap;
+    use serde_derive::{Deserialize, Serialize};
 
     #[derive(Debug, Serialize, Deserialize, PartialEq, Eq)]
     pub enum EmailStatus {
@@ -51,8 +56,6 @@ pub mod response {
         #[serde(rename = "revoked")]
         Revoked,
     }
-
-    use std::collections::HashMap;
 
     pub enum UploadResponse {
         Ok {

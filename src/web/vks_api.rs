@@ -1,3 +1,4 @@
+use rocket::{get, post};
 use rocket::http::{ContentType, Status};
 use rocket::request::Request;
 use rocket::response::{self, Responder, Response};
@@ -6,8 +7,7 @@ use rocket_i18n::{I18n, Translations};
 use serde_json::json;
 use std::io::Cursor;
 
-use crate::database::types::{Email, Fingerprint, KeyID};
-use crate::database::{KeyDatabase, Query, StatefulTokens};
+use hagrid_database::{types::{Email, Fingerprint, KeyID}, KeyDatabase, Query, StatefulTokens};
 use crate::mail;
 use crate::rate_limiter::RateLimiter;
 use crate::tokens;
@@ -22,6 +22,7 @@ use rocket::serde::json::Error as JsonError;
 pub mod json {
     use crate::web::vks::response::EmailStatus;
     use std::collections::HashMap;
+    use serde_derive::{Deserialize, Serialize};
 
     #[derive(Deserialize)]
     pub struct VerifyRequest {

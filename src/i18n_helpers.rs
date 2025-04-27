@@ -1,4 +1,4 @@
-use crate::database::Query;
+use hagrid_database::Query;
 use gettext_macros::i18n;
 use rocket_i18n::I18n;
 

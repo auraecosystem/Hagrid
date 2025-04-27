@@ -1,12 +1,13 @@
 use std::io;
-
+use anyhow::anyhow;
 use rocket_i18n::I18n;
+use rocket::get;
 
 use crate::dump::{self, Kind};
 use crate::i18n_helpers::describe_query_error;
 use crate::web::MyResponse;
 
-use crate::database::{Database, KeyDatabase, Query};
+use hagrid_database::{Database, KeyDatabase, Query};
 
 #[get("/debug?<q>")]
 pub fn debug_info(db: &rocket::State<KeyDatabase>, i18n: I18n, q: String) -> MyResponse {

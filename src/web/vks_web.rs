@@ -11,9 +11,11 @@ use rocket::form::Form;
 use rocket::form::ValueField;
 use rocket::http::ContentType;
 use rocket_i18n::I18n;
+use rocket::uri;
+use rocket::{get, post, put};
 use url::percent_encoding::percent_decode;
 
-use crate::database::{Database, KeyDatabase, Query, StatefulTokens};
+use hagrid_database::{Database, KeyDatabase, Query, StatefulTokens};
 use crate::i18n_helpers::describe_query_error;
 use crate::mail;
 use crate::rate_limiter::RateLimiter;
@@ -22,13 +24,16 @@ use crate::web::{MyResponse, RequestOrigin};
 
 use std::collections::HashMap;
 use std::io::Cursor;
-
+use anyhow::anyhow;
 use crate::web::vks;
 use crate::web::vks::response::*;
 
 const UPLOAD_LIMIT: ByteUnit = ByteUnit::Mebibyte(1);
 
 mod forms {
+    use rocket::FromForm;
+    use serde_derive::Deserialize;
+
     #[derive(FromForm, Deserialize)]
     pub struct VerifyRequest {
         pub token: String,
@@ -42,6 +47,8 @@ mod forms {
 }
 
 mod template {
+    use serde_derive::Serialize;
+
     #[derive(Serialize)]
     pub struct VerifyForm {
         pub token: String,

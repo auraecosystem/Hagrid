@@ -1,10 +1,3 @@
-extern crate anyhow;
-extern crate clap;
-extern crate indicatif;
-extern crate rand;
-extern crate sequoia_openpgp as openpgp;
-extern crate serde_derive;
-
 use std::path::PathBuf;
 
 use anyhow::Result;

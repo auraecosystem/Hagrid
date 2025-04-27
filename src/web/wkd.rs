@@ -1,5 +1,6 @@
-use crate::database::{Database, KeyDatabase};
+use hagrid_database::{Database, KeyDatabase};
 use crate::web::MyResponse;
+use rocket::get;
 
 // WKD queries
 #[get("/.well-known/openpgpkey/<domain>/hu/<wkd_hash>")]

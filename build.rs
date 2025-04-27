@@ -1,5 +1,3 @@
-extern crate vergen;
-
 use vergen::{ConstantsFlags, generate_cargo_keys};
 
 fn main() {

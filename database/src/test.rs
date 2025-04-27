@@ -20,13 +20,12 @@ use std::str::FromStr;
 
 use crate::types::{Email, Fingerprint, KeyID};
 use crate::{Database, Query};
-use openpgp::cert::{CertBuilder, UserIDRevocationBuilder};
-use openpgp::types::{KeyFlags, ReasonForRevocation, SignatureType};
-use openpgp::{
+use sequoia_openpgp::{
+    cert::{CertBuilder, UserIDRevocationBuilder},
     Cert, Packet,
     packet::{UserID, signature::*},
     parse::Parse,
-    types::RevocationStatus,
+    types::{KeyFlags, ReasonForRevocation, SignatureType, RevocationStatus},
 };
 
 use crate::openpgp_utils::POLICY;
@@ -1353,7 +1352,7 @@ pub fn test_no_selfsig<'a>(db: &'a mut impl Database<'a>) {
 
 /// Makes sure that attested key signatures are correctly handled.
 pub fn attested_key_signatures<'a>(db: &'a mut impl Database<'a>) -> Result<()> {
-    use openpgp::types::*;
+    use sequoia_openpgp::types::*;
     use std::time::{Duration, SystemTime};
     let t0 = SystemTime::now() - Duration::new(5 * 60, 0);
     let t1 = SystemTime::now() - Duration::new(4 * 60, 0);

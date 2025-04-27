@@ -3,7 +3,7 @@ use std::{fs::File, io::Write, path::Path};
 use anyhow::Result;
 
 use indicatif::{ProgressBar, ProgressStyle};
-use openpgp::{cert::CertBuilder, serialize::Serialize};
+use sequoia_openpgp::{cert::CertBuilder, serialize::Serialize};
 
 use crate::util;
 

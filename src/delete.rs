@@ -3,14 +3,11 @@
 use std::convert::TryInto;
 use std::path::PathBuf;
 
-extern crate anyhow;
 use anyhow::Result;
 
-extern crate structopt;
 use structopt::StructOpt;
 
-extern crate hagrid_database as database;
-use crate::database::{Database, KeyDatabase, Query};
+use hagrid_database::{Database, KeyDatabase, Query, types::Fingerprint};
 
 #[derive(Debug, StructOpt)]
 #[structopt(
@@ -70,7 +67,7 @@ fn delete(db: &KeyDatabase, query: &Query, all_bindings: bool, mut all: bool) ->
         .lookup(query)?
         .ok_or_else(|| anyhow::format_err!("No TPK matching {:?}", query))?;
 
-    let fp: database::types::Fingerprint = tpk.fingerprint().try_into()?;
+    let fp: Fingerprint = tpk.fingerprint().try_into()?;
     let mut results = Vec::new();
 
     // First, delete the bindings.

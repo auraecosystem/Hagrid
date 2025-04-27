@@ -1,5 +1,5 @@
 use std::path::{Path, PathBuf};
-
+use anyhow::anyhow;
 use crate::counters;
 use lettre::message::{Mailbox, MultiPart, SinglePart, header};
 use lettre::{FileTransport, SendmailTransport, SmtpTransport, Transport as LettreTransport};
@@ -13,9 +13,11 @@ use rocket_i18n::I18n;
 use crate::template_helpers;
 
 use crate::Result;
-use crate::database::types::Email;
+use hagrid_database::types::Email;
 
 mod context {
+    use serde_derive::Serialize;
+
     #[derive(Serialize, Clone)]
     pub struct Verification {
         pub lang: String,

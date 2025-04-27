@@ -3,7 +3,7 @@ use rocket_prometheus::prometheus;
 
 use crate::anonymize_utils;
 
-use crate::database::types::Email;
+use hagrid_database::types::Email;
 
 lazy_static! {
     static ref KEY_UPLOAD: LabelCounter =

@@ -1,14 +1,3 @@
-extern crate anyhow;
-extern crate clap;
-extern crate hagrid_database as database;
-extern crate sequoia_openpgp as openpgp;
-extern crate tempfile;
-#[macro_use]
-extern crate serde_derive;
-extern crate indicatif;
-extern crate toml;
-extern crate walkdir;
-
 use std::fs;
 use std::path::PathBuf;
 use std::str::FromStr;
@@ -16,6 +5,7 @@ use std::str::FromStr;
 use anyhow::Result;
 
 use clap::{App, Arg, SubCommand};
+use serde_derive::Deserialize;
 
 mod import;
 

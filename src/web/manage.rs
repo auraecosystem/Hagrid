@@ -1,17 +1,22 @@
+use anyhow::anyhow;
 use rocket::form::Form;
+use rocket::{get, post, uri};
 use rocket_i18n::I18n;
 
 use crate::Result;
 
 use gettext_macros::i18n;
-
+use serde_derive::{Deserialize, Serialize};
 use crate::counters;
-use crate::database::{Database, KeyDatabase, types::Email, types::Fingerprint};
+use hagrid_database::{Database, KeyDatabase, types::Email, types::Fingerprint, Query};
 use crate::mail;
 use crate::rate_limiter::RateLimiter;
 use crate::tokens::{self, StatelessSerializable};
 use crate::web::vks_web;
 use crate::web::{MyResponse, RequestOrigin};
+
+use std::convert::TryFrom;
+use std::convert::TryInto;
 
 #[derive(Debug, Serialize, Deserialize)]
 struct StatelessVerifyToken {
@@ -20,6 +25,8 @@ struct StatelessVerifyToken {
 impl StatelessSerializable for StatelessVerifyToken {}
 
 mod templates {
+    use serde_derive::Serialize;
+
     #[derive(Serialize)]
     pub struct ManageKey {
         pub key_fpr: String,
@@ -42,6 +49,8 @@ mod templates {
 }
 
 pub mod forms {
+    use rocket::FromForm;
+
     #[derive(FromForm)]
     pub struct ManageRequest {
         pub search_term: String,
@@ -67,10 +76,8 @@ pub fn vks_manage_key(
     token: String,
     token_service: &rocket::State<tokens::Service>,
 ) -> MyResponse {
-    use crate::database::types::Fingerprint;
-    use std::convert::TryFrom;
     if let Ok(StatelessVerifyToken { fpr }) = token_service.check(&token) {
-        match db.lookup(&database::Query::ByFingerprint(fpr)) {
+        match db.lookup(&Query::ByFingerprint(fpr)) {
             Ok(Some(tpk)) => {
                 let fp = Fingerprint::try_from(tpk.fingerprint()).unwrap();
                 let mut emails: Vec<Email> = tpk
@@ -124,8 +131,6 @@ pub fn vks_manage_post(
     request: Form<forms::ManageRequest>,
     token_service: &rocket::State<tokens::Service>,
 ) -> MyResponse {
-    use std::convert::TryInto;
-
     let email = match request.search_term.parse::<Email>() {
         Ok(email) => email,
         Err(_) => {
@@ -138,7 +143,7 @@ pub fn vks_manage_post(
         }
     };
 
-    let tpk = match db.lookup(&database::Query::ByEmail(email.clone())) {
+    let tpk = match db.lookup(&Query::ByEmail(email.clone())) {
         Ok(Some(tpk)) => tpk,
         Ok(None) => {
             return MyResponse::not_found(

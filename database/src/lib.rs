@@ -3,33 +3,12 @@
 use std::convert::TryFrom;
 use std::str::FromStr;
 
-use openpgp::serialize::SerializeInto;
+use sequoia_openpgp::{serialize::SerializeInto, Cert, packet::UserID, parse::Parse, types::KeyFlags};
 
 use chrono::prelude::Utc;
 
-#[macro_use]
-extern crate anyhow;
-use anyhow::Result;
-extern crate fs2;
-extern crate idna;
-#[macro_use]
-extern crate log;
-extern crate chrono;
-extern crate hex;
-extern crate pathdiff;
-extern crate r2d2_sqlite;
-extern crate rand;
-extern crate self_cell;
-extern crate serde;
-extern crate serde_json;
-extern crate tempfile;
-extern crate time;
-extern crate url;
-extern crate walkdir;
-extern crate zbase32;
-
-extern crate sequoia_openpgp as openpgp;
-use openpgp::{Cert, packet::UserID, parse::Parse, types::KeyFlags};
+use anyhow::{anyhow, Result};
+use log::{info, error};
 
 pub mod types;
 use types::{Email, Fingerprint, KeyID};

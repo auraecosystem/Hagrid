@@ -9,6 +9,8 @@ use std::path::{Path, PathBuf};
 
 use pathdiff::diff_paths;
 use std::time::SystemTime;
+use anyhow::{anyhow, format_err};
+use log::info;
 use url::form_urlencoded;
 
 use crate::Result;
@@ -21,7 +23,7 @@ use crate::wkd;
 use tempfile::NamedTempFile;
 
 use crate::openpgp_utils::POLICY;
-use openpgp::Cert;
+use sequoia_openpgp::Cert;
 
 use crate::DatabaseTransaction;
 
@@ -837,7 +839,7 @@ fn path_merge(path: &Path) -> String {
 mod tests {
     use super::*;
     use crate::test;
-    use openpgp::cert::CertBuilder;
+    use sequoia_openpgp::cert::CertBuilder;
     use tempfile::TempDir;
 
     #[test]

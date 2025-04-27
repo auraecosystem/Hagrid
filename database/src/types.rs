@@ -4,9 +4,9 @@ use std::result;
 use std::str::FromStr;
 
 use crate::Result;
-use anyhow::Error;
+use anyhow::{anyhow, Error};
 use hex::ToHex;
-use openpgp::packet::UserID;
+use sequoia_openpgp::packet::UserID;
 use r2d2_sqlite::rusqlite::types::FromSql;
 use r2d2_sqlite::rusqlite::types::FromSqlError;
 use r2d2_sqlite::rusqlite::types::FromSqlResult;

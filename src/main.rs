@@ -1,20 +1,7 @@
 #![recursion_limit = "1024"]
 
-#[macro_use]
-extern crate anyhow;
 use anyhow::Result;
-
-#[macro_use]
-extern crate serde_derive;
-
-#[macro_use]
-extern crate rocket;
-
-#[cfg(test)]
-extern crate regex;
-
-extern crate hagrid_database as database;
-
+use rocket::launch;
 use gettext_macros::init_i18n;
 
 #[cfg(debug_assertions)]

@@ -6,13 +6,11 @@ use std::path::PathBuf;
 use std::str::FromStr;
 
 use std::time::{SystemTime, UNIX_EPOCH};
-
+use anyhow::format_err;
 use crate::Result;
 use crate::types::{Email, Fingerprint, KeyID};
 use crate::{Database, Query};
-use openpgp::policy::StandardPolicy;
-
-use openpgp::Cert;
+use sequoia_openpgp::{Cert, policy::StandardPolicy};
 
 use r2d2_sqlite::SqliteConnectionManager;
 use r2d2_sqlite::rusqlite::OptionalExtension;
@@ -483,7 +481,7 @@ impl<'a> Database<'a> for Sqlite {
 mod tests {
     use super::*;
     use crate::test;
-    use openpgp::cert::CertBuilder;
+    use sequoia_openpgp::cert::CertBuilder;
     use tempfile::TempDir;
 
     const DATA_1: &str = "data, content doesn't matter";
