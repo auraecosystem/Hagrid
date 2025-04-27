@@ -9,7 +9,7 @@ use crate::util;
 
 pub fn do_genreqs(host: &str, fprs_path: &Path) -> Result<()> {
     let file = File::open(fprs_path)?;
-    let fingerprints: Vec<String> = io::BufReader::new(file).lines().flatten().collect();
+    let fingerprints: Vec<String> = io::BufReader::new(file).lines().map_while(io::Result::ok).collect();
 
     /* possible requests:
      * /vks/v1/by-fingerprint/
