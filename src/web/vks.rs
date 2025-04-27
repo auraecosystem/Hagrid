@@ -363,7 +363,7 @@ fn show_upload_verify(
         .collect();
     let primary_uid = tpk_status
         .email_status
-        .get(0)
+        .first()
         .map(|(email, _)| email)
         .cloned();
 

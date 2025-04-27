@@ -18,7 +18,7 @@ impl I18NHelper {
             .catalogs
             .iter()
             .find(|(candidate, _)| *candidate == lang)
-            .unwrap_or_else(|| self.catalogs.get(0).unwrap());
+            .unwrap_or_else(|| self.catalogs.first().unwrap());
         catalog
     }
 
