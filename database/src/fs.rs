@@ -255,7 +255,7 @@ impl Filesystem {
     /// Returns the backing primary key fingerprint for any key path.
     pub fn path_to_primary(path: &Path) -> Option<Fingerprint> {
         use std::fs;
-        let typ = fs::symlink_metadata(&path).ok()?.file_type();
+        let typ = fs::symlink_metadata(path).ok()?.file_type();
         if typ.is_symlink() {
             let path = read_link(path).ok()?;
             Filesystem::path_to_fingerprint(&path)
@@ -284,7 +284,7 @@ impl Filesystem {
         for entry in WalkDir::new(checks_dir) {
             let entry = entry?;
             let path = entry.path();
-            let typ = fs::symlink_metadata(&path)?.file_type();
+            let typ = fs::symlink_metadata(path)?.file_type();
             if typ.is_dir() {
                 continue;
             }
@@ -325,13 +325,13 @@ fn symlink(symlink_content: &Path, symlink_name: &Path) -> Result<()> {
         .tempdir_in(symlink_dir)?;
     let symlink_name_tmp = tmp_dir.path().join("link");
 
-    symlink(&symlink_content, &symlink_name_tmp)?;
-    rename(&symlink_name_tmp, &symlink_name)?;
+    symlink(symlink_content, &symlink_name_tmp)?;
+    rename(&symlink_name_tmp, symlink_name)?;
     Ok(())
 }
 
 fn symlink_unlink_with_check(link: &Path, expected: &Path) -> Result<()> {
-    if let Ok(target) = read_link(&link) {
+    if let Ok(target) = read_link(link) {
         if target == expected {
             remove_file(link)?;
         }

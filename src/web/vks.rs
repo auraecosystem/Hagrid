@@ -213,7 +213,7 @@ pub fn request_verify(
 ) -> response::UploadResponse {
     let (verify_state, tpk_status) = match check_tpk_state(db, token_stateless, i18n, &token) {
         Ok(ok) => ok,
-        Err(e) => return UploadResponse::err(&e.to_string()),
+        Err(e) => return UploadResponse::err(e.to_string()),
     };
 
     if tpk_status.is_revoked {
@@ -245,7 +245,7 @@ pub fn request_verify(
             )
             .is_err()
         {
-            return UploadResponse::err(&format!("error sending email to {}", &email));
+            return UploadResponse::err(format!("error sending email to {}", &email));
         }
     }
 

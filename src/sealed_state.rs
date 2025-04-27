@@ -17,7 +17,7 @@ impl SealedState {
         hash.update(secret);
         let hashed_secret = hash.finalize();
         let key = Key::<Aes256Gcm>::from_slice(&hashed_secret);
-        let cipher = Aes256Gcm::new(&key);
+        let cipher = Aes256Gcm::new(key);
 
         SealedState { cipher }
     }

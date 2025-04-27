@@ -543,7 +543,7 @@ pub trait Database<'a>: Sync + Send {
             self.lookup_primary_fingerprint(&Query::ByEmail(unlink_email.clone()));
         if let Some(current_fpr) = current_link_fpr {
             if current_fpr != *fpr_primary {
-                self.set_email_unpublished_filter(&tx, &current_fpr, |uid| {
+                self.set_email_unpublished_filter(tx, &current_fpr, |uid| {
                     Email::try_from(uid)
                         .map(|email| email != *unlink_email)
                         .unwrap_or(false)
@@ -599,7 +599,7 @@ pub trait Database<'a>: Sync + Send {
         let published_tpk_tmp = tx.write_to_temp(&tpk_to_string(&published_tpk_clean)?)?;
 
         tx.move_tmp_to_published(published_tpk_tmp, fpr_primary)?;
-        self.regenerate_wkd(&tx, fpr_primary, &published_tpk_clean)?;
+        self.regenerate_wkd(tx, fpr_primary, &published_tpk_clean)?;
 
         self.update_write_log(fpr_primary);
 

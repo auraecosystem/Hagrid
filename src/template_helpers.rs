@@ -43,7 +43,7 @@ fn load_localized_template_names(
                 .map(move |path| {
                     // TODO this is a hack
                     let template_name =
-                        remove_extension(remove_extension(path.strip_prefix(&template_path)?));
+                        remove_extension(remove_extension(path.strip_prefix(template_path)?));
                     Ok(template_name.to_string_lossy().into_owned())
                 })
         })

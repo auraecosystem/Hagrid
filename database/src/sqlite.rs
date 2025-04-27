@@ -421,7 +421,7 @@ impl<'a> Database<'a> for Sqlite {
                 .userids()
                 .map(|uid| uid.userid().email2().unwrap())
                 .flatten()
-                .map(|email| Email::from_str(&email))
+                .map(|email| Email::from_str(email))
                 .flatten()
                 .collect();
             let mut db_emails: Vec<Email> = conn
