@@ -419,17 +419,14 @@ impl<'a> Database<'a> for Sqlite {
 
             let mut cert_emails: Vec<Email> = cert
                 .userids()
-                .map(|uid| uid.userid().email2().unwrap())
-                .flatten()
-                .map(|email| Email::from_str(email))
-                .flatten()
+                .filter_map(|uid| uid.userid().email2().unwrap())
+                .flat_map(Email::from_str)
                 .collect();
             let mut db_emails: Vec<Email> = conn
                 .prepare("SELECT email FROM emails WHERE primary_fingerprint = ?1")?
                 .query_map([&primary_fpr], |row| row.get::<_, String>(0))
                 .unwrap()
-                .map(|email| Email::from_str(&email.unwrap()))
-                .flatten()
+                .flat_map(|email| Email::from_str(&email.unwrap()))
                 .collect();
             cert_emails.sort();
             cert_emails.dedup();
@@ -450,8 +447,7 @@ impl<'a> Database<'a> for Sqlite {
                 .for_certification()
                 .for_signing()
                 .map(|amalgamation| amalgamation.key().fingerprint())
-                .map(Fingerprint::try_from)
-                .flatten()
+                .flat_map(Fingerprint::try_from)
                 .collect();
             let mut db_fprs: Vec<Fingerprint> = conn
                 .prepare("SELECT fingerprint FROM cert_identifiers WHERE primary_fingerprint = ?1")?

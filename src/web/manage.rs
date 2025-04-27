@@ -75,8 +75,7 @@ pub fn vks_manage_key(
                 let fp = Fingerprint::try_from(tpk.fingerprint()).unwrap();
                 let mut emails: Vec<Email> = tpk
                     .userids()
-                    .map(|u| u.userid().to_string().parse::<Email>())
-                    .flatten()
+                    .flat_map(|u| u.userid().to_string().parse::<Email>())
                     .collect();
                 emails.sort_unstable();
                 emails.dedup();

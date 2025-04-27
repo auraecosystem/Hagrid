@@ -222,8 +222,7 @@ pub fn request_verify(
 
     let emails_requested: Vec<_> = addresses
         .into_iter()
-        .map(|address| address.parse::<Email>())
-        .flatten()
+        .flat_map(|address| address.parse::<Email>())
         .filter(|email| verify_state.addresses.contains(email))
         .filter(|email| {
             tpk_status.email_status.iter().any(|(uid_email, status)| {

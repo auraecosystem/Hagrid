@@ -263,14 +263,13 @@ pub trait Database<'a>: Sync + Send {
 
         let mut email_status: Vec<_> = full_tpk_new
             .userids()
-            .map(|binding| {
+            .filter_map(|binding| {
                 if let Ok(email) = Email::try_from(binding.userid()) {
                     Some((binding, email))
                 } else {
                     None
                 }
             })
-            .flatten()
             .filter(|(binding, _)| binding.self_signatures().next().is_some())
             .filter(|(binding, email)| {
                 known_uids.contains(binding.userid()) || published_emails.contains(email)
@@ -312,8 +311,7 @@ pub trait Database<'a>: Sync + Send {
                     .userids()
                     .filter(|binding| !is_status_revoked(binding.revocation_status(&POLICY, None)))
                     .map(|binding| binding.userid())
-                    .map(|uid| Email::try_from(uid).ok())
-                    .flatten()
+                    .filter_map(|uid| Email::try_from(uid).ok())
                     .any(|unrevoked_email| &unrevoked_email == *email);
                 !has_unrevoked_userid
             })
@@ -489,8 +487,7 @@ pub trait Database<'a>: Sync + Send {
             .unwrap_or_default();
         let published_emails_old: Vec<Email> = published_uids_old
             .iter()
-            .map(|uid| Email::try_from(uid).ok())
-            .flatten()
+            .filter_map(|uid| Email::try_from(uid).ok())
             .collect();
 
         // println!("publishing: {:?}", &uid_new);
@@ -506,8 +503,7 @@ pub trait Database<'a>: Sync + Send {
 
         if !published_tpk_new
             .userids()
-            .map(|binding| Email::try_from(binding.userid()))
-            .flatten()
+            .flat_map(|binding| Email::try_from(binding.userid()))
             .any(|email| email == *email_new)
         {
             return Err(anyhow!("Requested UserID not found!"));
@@ -579,16 +575,14 @@ pub trait Database<'a>: Sync + Send {
 
         let published_emails_old: Vec<Email> = published_tpk_old
             .userids()
-            .map(|binding| Email::try_from(binding.userid()))
-            .flatten()
+            .flat_map(|binding| Email::try_from(binding.userid()))
             .collect();
 
         let published_tpk_new = published_tpk_old.retain_userids(|uid| email_remove(uid.userid()));
 
         let published_emails_new: Vec<Email> = published_tpk_new
             .userids()
-            .map(|binding| Email::try_from(binding.userid()))
-            .flatten()
+            .flat_map(|binding| Email::try_from(binding.userid()))
             .collect();
 
         let unpublished_emails = published_emails_old
@@ -647,8 +641,7 @@ pub trait Database<'a>: Sync + Send {
 
         let published_emails: Vec<Email> = tpk
             .userids()
-            .map(|binding| Email::try_from(binding.userid()))
-            .flatten()
+            .flat_map(|binding| Email::try_from(binding.userid()))
             .collect();
 
         self.regenerate_wkd(&tx, fpr_primary, &tpk)?;
@@ -705,8 +698,7 @@ pub trait Database<'a>: Sync + Send {
 
 fn tpk_get_emails(cert: &Cert) -> Vec<Email> {
     cert.userids()
-        .map(|binding| Email::try_from(binding.userid()))
-        .flatten()
+        .flat_map(|binding| Email::try_from(binding.userid()))
         .collect()
 }
 
@@ -714,7 +706,6 @@ pub fn tpk_get_linkable_fprs(tpk: &Cert) -> Vec<Fingerprint> {
     let signing_capable = &KeyFlags::empty().set_signing().set_certification();
     let fpr_primary = &Fingerprint::try_from(tpk.fingerprint()).unwrap();
     tpk.keys()
-        .into_iter()
         .flat_map(|bundle| {
             Fingerprint::try_from(bundle.key().fingerprint()).map(|fpr| {
                 (

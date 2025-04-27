@@ -611,7 +611,7 @@ impl<'a> Database<'a> for Filesystem {
             .last()
             .ok_or_else(|| anyhow!("malformed log file"))?
             .split(' ')
-            .last()
+            .next_back()
             .ok_or_else(|| anyhow!("malformed log file"))?;
         Fingerprint::from_str(last_entry)
     }
@@ -705,8 +705,7 @@ impl<'a> Database<'a> for Filesystem {
                 .for_certification()
                 .for_signing()
                 .map(|amalgamation| amalgamation.key().fingerprint())
-                .map(Fingerprint::try_from)
-                .flatten();
+                .flat_map(Fingerprint::try_from);
 
             for fpr in fingerprints {
                 if let Some(missing_fpr) = self.check_link_fpr(&fpr, primary_fp)? {
