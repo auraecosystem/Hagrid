@@ -114,7 +114,7 @@ pub fn upload_fallback(origin: RequestOrigin) -> JsonErrorResponse {
 fn get_locale(langs: &rocket::State<Translations>, locales: Vec<String>) -> I18n {
     locales
         .iter()
-        .flat_map(|lang| lang.split(|c| c == '-' || c == ';' || c == '_').next())
+        .flat_map(|lang| lang.split(['-', ';', '_']).next())
         .flat_map(|lang| langs.iter().find(|(trans, _)| trans == &lang))
         .next()
         .or_else(|| langs.iter().find(|(trans, _)| trans == &"en"))
