@@ -1,6 +1,6 @@
 extern crate vergen;
 
-use vergen::{generate_cargo_keys, ConstantsFlags};
+use vergen::{ConstantsFlags, generate_cargo_keys};
 
 fn main() {
     // Generate the 'cargo:' key output

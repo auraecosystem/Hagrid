@@ -4,10 +4,10 @@ use std::collections::HashMap;
 use std::str::FromStr;
 use std::time::SystemTime;
 
-use rocket::http::ContentType;
 use rocket::Data;
+use rocket::http::ContentType;
 use rocket_i18n::I18n;
-use url::percent_encoding::{utf8_percent_encode, DEFAULT_ENCODE_SET};
+use url::percent_encoding::{DEFAULT_ENCODE_SET, utf8_percent_encode};
 
 use crate::database::types::{Email, Fingerprint, KeyID};
 use crate::database::{Database, KeyDatabase, Query};
@@ -21,7 +21,7 @@ use crate::mail;
 use crate::web;
 use crate::web::vks::response::EmailStatus;
 use crate::web::vks::response::UploadResponse;
-use crate::web::{vks_web, MyResponse, RequestOrigin};
+use crate::web::{MyResponse, RequestOrigin, vks_web};
 
 #[derive(Debug)]
 pub enum Hkp {
@@ -121,7 +121,10 @@ pub async fn pks_add_form(
             MyResponse::plain(msg)
         }
         Ok(_) => {
-            let msg = format!("Upload successful. Please note that identity information will only be published after verification. See {baseuri}/about/usage#gnupg-upload", baseuri = origin.get_base_uri());
+            let msg = format!(
+                "Upload successful. Please note that identity information will only be published after verification. See {baseuri}/about/usage#gnupg-upload",
+                baseuri = origin.get_base_uri()
+            );
             MyResponse::plain(msg)
         }
         Err(err) => MyResponse::ise(err),
@@ -139,7 +142,10 @@ fn pks_add_ok(
     primary_uid: Option<Email>,
 ) -> String {
     if primary_uid.is_none() {
-        return format!("Upload successful. Please note that identity information will only be published after verification. See {baseuri}/about/usage#gnupg-upload", baseuri = origin.get_base_uri());
+        return format!(
+            "Upload successful. Please note that identity information will only be published after verification. See {baseuri}/about/usage#gnupg-upload",
+            baseuri = origin.get_base_uri()
+        );
     }
     let primary_uid = primary_uid.unwrap();
 
@@ -149,7 +155,10 @@ fn pks_add_ok(
             return "Upload successful. This is a new key, a welcome email has been sent."
                 .to_string();
         }
-        return format!("Upload successful. Please note that identity information will only be published after verification. See {baseuri}/about/usage#gnupg-upload", baseuri = origin.get_base_uri());
+        return format!(
+            "Upload successful. Please note that identity information will only be published after verification. See {baseuri}/about/usage#gnupg-upload",
+            baseuri = origin.get_base_uri()
+        );
     }
 
     let has_unverified = status.iter().any(|(_, v)| *v == EmailStatus::Unpublished);
@@ -157,7 +166,10 @@ fn pks_add_ok(
         return "Upload successful.".to_string();
     }
 
-    return format!("Upload successful. Please note that identity information will only be published after verification. See {baseuri}/about/usage#gnupg-upload", baseuri = origin.get_base_uri());
+    return format!(
+        "Upload successful. Please note that identity information will only be published after verification. See {baseuri}/about/usage#gnupg-upload",
+        baseuri = origin.get_base_uri()
+    );
 }
 
 fn send_welcome_mail(

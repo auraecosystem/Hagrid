@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::counters;
-use lettre::message::{header, Mailbox, MultiPart, SinglePart};
+use lettre::message::{Mailbox, MultiPart, SinglePart, header};
 use lettre::{FileTransport, SendmailTransport, SmtpTransport, Transport as LettreTransport};
 use rocket_dyn_templates::handlebars::Handlebars;
 use serde::Serialize;
@@ -12,8 +12,8 @@ use rocket_i18n::I18n;
 
 use crate::template_helpers;
 
-use crate::database::types::Email;
 use crate::Result;
+use crate::database::types::Email;
 
 mod context {
     #[derive(Serialize, Clone)]
@@ -293,7 +293,7 @@ mod test {
 
     use super::*;
     use std::str::FromStr;
-    use tempfile::{tempdir, TempDir};
+    use tempfile::{TempDir, tempdir};
 
     const BASEDIR: &str = "http://localhost/";
     const FROM: &str = "test@localhost";

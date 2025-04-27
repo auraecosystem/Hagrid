@@ -18,16 +18,16 @@ use anyhow::Result;
 use std::convert::{TryFrom, TryInto};
 use std::str::FromStr;
 
+use crate::types::{Email, Fingerprint, KeyID};
+use crate::{Database, Query};
 use openpgp::cert::{CertBuilder, UserIDRevocationBuilder};
 use openpgp::types::{KeyFlags, ReasonForRevocation, SignatureType};
 use openpgp::{
-    packet::{signature::*, UserID},
+    Cert, Packet,
+    packet::{UserID, signature::*},
     parse::Parse,
     types::RevocationStatus,
-    Cert, Packet,
 };
-use crate::types::{Email, Fingerprint, KeyID};
-use crate::{Database, Query};
 
 use crate::openpgp_utils::POLICY;
 

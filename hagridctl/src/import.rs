@@ -11,8 +11,8 @@ use anyhow::Result;
 extern crate tempfile;
 
 extern crate sequoia_openpgp as openpgp;
-use openpgp::parse::{PacketParser, PacketParserResult, Parse};
 use openpgp::Packet;
+use openpgp::parse::{PacketParser, PacketParserResult, Parse};
 
 extern crate hagrid_database as database;
 use database::{Database, EmailAddressStatus, ImportResult, KeyDatabase};

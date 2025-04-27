@@ -2,8 +2,8 @@ use openpgp::Result;
 use std::convert::TryFrom;
 
 use openpgp::{
-    cert::prelude::*, policy::StandardPolicy, serialize::SerializeInto as _,
-    types::RevocationStatus, Cert,
+    Cert, cert::prelude::*, policy::StandardPolicy, serialize::SerializeInto as _,
+    types::RevocationStatus,
 };
 
 use crate::Email;

@@ -21,7 +21,9 @@ use gettext_macros::init_i18n;
 init_i18n!("hagrid", en, de, ja);
 
 #[cfg(not(debug_assertions))]
-init_i18n!("hagrid", en, de, fr, it, ja, nb, pl, tr, zh_Hans, ko, nl, ru, ar, sv, es, ro);
+init_i18n!(
+    "hagrid", en, de, fr, it, ja, nb, pl, tr, zh_Hans, ko, nl, ru, ar, sv, es, ro
+);
 
 mod anonymize_utils;
 mod counters;

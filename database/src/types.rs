@@ -3,6 +3,7 @@ use std::fmt;
 use std::result;
 use std::str::FromStr;
 
+use crate::Result;
 use anyhow::Error;
 use hex::ToHex;
 use openpgp::packet::UserID;
@@ -12,7 +13,6 @@ use r2d2_sqlite::rusqlite::types::FromSqlResult;
 use r2d2_sqlite::rusqlite::types::ToSql;
 use r2d2_sqlite::rusqlite::types::ValueRef;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
-use crate::Result;
 
 /// Holds a normalized email address.
 ///

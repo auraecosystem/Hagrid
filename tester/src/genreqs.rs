@@ -3,7 +3,7 @@ use std::{fs::File, io, io::BufRead, path::Path};
 
 use anyhow::Result;
 use rand::seq::SliceRandom;
-use rand::{thread_rng, Rng};
+use rand::{Rng, thread_rng};
 
 use crate::util;
 

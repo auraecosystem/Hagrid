@@ -7,20 +7,20 @@ use std::str::FromStr;
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use openpgp::policy::StandardPolicy;
-use crate::types::{Email, Fingerprint, KeyID};
 use crate::Result;
+use crate::types::{Email, Fingerprint, KeyID};
 use crate::{Database, Query};
+use openpgp::policy::StandardPolicy;
 
 use openpgp::Cert;
 
-use r2d2_sqlite::rusqlite::params;
+use r2d2_sqlite::SqliteConnectionManager;
 use r2d2_sqlite::rusqlite::OptionalExtension;
 use r2d2_sqlite::rusqlite::ToSql;
 use r2d2_sqlite::rusqlite::Transaction;
-use r2d2_sqlite::SqliteConnectionManager;
+use r2d2_sqlite::rusqlite::params;
 
-use crate::{wkd, DatabaseTransaction};
+use crate::{DatabaseTransaction, wkd};
 
 pub const POLICY: StandardPolicy = StandardPolicy::new();
 
@@ -486,9 +486,9 @@ impl<'a> Database<'a> for Sqlite {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test;
     use openpgp::cert::CertBuilder;
     use tempfile::TempDir;
-    use crate::test;
 
     const DATA_1: &str = "data, content doesn't matter";
     const DATA_2: &str = "other data, content doesn't matter";

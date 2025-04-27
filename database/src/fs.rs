@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::convert::TryFrom;
 use std::fs::{
-    create_dir_all, read_link, remove_file, rename, set_permissions, File, OpenOptions, Permissions,
+    File, OpenOptions, Permissions, create_dir_all, read_link, remove_file, rename, set_permissions,
 };
 use std::io::Write;
 use std::os::unix::fs::PermissionsExt;
@@ -12,17 +12,17 @@ use std::time::SystemTime;
 use tempfile;
 use url::form_urlencoded;
 
+use crate::Result;
 use crate::sync::FlockMutexGuard;
 use crate::types::{Email, Fingerprint, KeyID};
-use crate::Result;
 use crate::{Database, Query};
 
 use crate::wkd;
 
 use tempfile::NamedTempFile;
 
-use openpgp::Cert;
 use crate::openpgp_utils::POLICY;
+use openpgp::Cert;
 
 use crate::DatabaseTransaction;
 
@@ -629,8 +629,10 @@ impl<'a> Database<'a> for Filesystem {
 
         if let Ok(link_fpr_target) = link_fpr.canonicalize() {
             if !link_fpr_target.ends_with(&path_published) {
-                info!("Fingerprint points to different key for {} (expected {:?} to be suffix of {:?})",
-                    fpr, &path_published, &link_fpr_target);
+                info!(
+                    "Fingerprint points to different key for {} (expected {:?} to be suffix of {:?})",
+                    fpr, &path_published, &link_fpr_target
+                );
                 return Err(anyhow!(format!("Fingerprint collision for key {}", fpr)));
             }
         }
@@ -836,9 +838,9 @@ fn path_merge(path: &Path) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test;
     use openpgp::cert::CertBuilder;
     use tempfile::TempDir;
-    use crate::test;
 
     #[test]
     fn init() {
@@ -872,25 +874,28 @@ mod tests {
             .unwrap()
             .0;
 
-        assert!(!db
-            .merge(k1)
-            .unwrap()
-            .into_tpk_status()
-            .email_status
-            .is_empty());
-        assert!(!db
-            .merge(k2.clone())
-            .unwrap()
-            .into_tpk_status()
-            .email_status
-            .is_empty());
+        assert!(
+            !db.merge(k1)
+                .unwrap()
+                .into_tpk_status()
+                .email_status
+                .is_empty()
+        );
+        assert!(
+            !db.merge(k2.clone())
+                .unwrap()
+                .into_tpk_status()
+                .email_status
+                .is_empty()
+        );
         assert!(!db.merge(k2).unwrap().into_tpk_status().email_status.len() > 0);
-        assert!(!db
-            .merge(k3.clone())
-            .unwrap()
-            .into_tpk_status()
-            .email_status
-            .is_empty());
+        assert!(
+            !db.merge(k3.clone())
+                .unwrap()
+                .into_tpk_status()
+                .email_status
+                .is_empty()
+        );
         assert!(
             !db.merge(k3.clone())
                 .unwrap()

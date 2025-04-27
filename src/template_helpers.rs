@@ -3,9 +3,9 @@ use std::path::{Path, PathBuf};
 
 use rocket_dyn_templates::handlebars::Handlebars;
 
+use crate::Result;
 use crate::i18n::I18NHelper;
 use crate::web::get_i18n;
-use crate::Result;
 
 #[derive(Debug)]
 pub struct TemplateOverrides(String, HashSet<String>);

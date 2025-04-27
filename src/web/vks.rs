@@ -13,10 +13,10 @@ use crate::web::RequestOrigin;
 use gettext_macros::i18n;
 use rocket_i18n::I18n;
 
+use sequoia_openpgp::Cert;
 use sequoia_openpgp::armor::ReaderMode;
 use sequoia_openpgp::cert::CertParser;
 use sequoia_openpgp::parse::{Dearmor, PacketParserBuilder, Parse};
-use sequoia_openpgp::Cert;
 
 use std::collections::HashMap;
 use std::convert::TryFrom;
@@ -178,7 +178,7 @@ fn process_key_single(
         Ok(ImportResult::Updated(tpk_status)) => (tpk_status, false),
         Ok(ImportResult::Unchanged(tpk_status)) => (tpk_status, false),
         Err(_) => {
-            return UploadResponse::err(i18n!(i18n.catalog, "Error processing uploaded key."))
+            return UploadResponse::err(i18n!(i18n.catalog, "Error processing uploaded key."));
         }
     };
 

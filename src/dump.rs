@@ -1,13 +1,13 @@
 use std::io::{self, Read};
 
-use self::openpgp::crypto::mpi;
 use self::openpgp::crypto::S2K;
+use self::openpgp::crypto::mpi;
 use self::openpgp::fmt::hex;
 use self::openpgp::packet::header::CTB;
 use self::openpgp::packet::prelude::*;
 use self::openpgp::packet::signature::subpacket::{Subpacket, SubpacketValue};
-use self::openpgp::packet::{header::BodyLength, Header, Signature};
-use self::openpgp::parse::{map::Map, PacketParserResult, Parse};
+use self::openpgp::packet::{Header, Signature, header::BodyLength};
+use self::openpgp::parse::{PacketParserResult, Parse, map::Map};
 use self::openpgp::types::{Duration, SymmetricAlgorithm, Timestamp};
 use self::openpgp::{Packet, Result};
 use sequoia_openpgp as openpgp;
@@ -968,9 +968,7 @@ impl PacketDumper {
                     .collect::<Vec<String>>()
                     .join(", ")
             )?,
-            KeyServerPreferences(p) => {
-                write!(output, "{}    Keyserver preferences: {:?}", i, p)?
-            }
+            KeyServerPreferences(p) => write!(output, "{}    Keyserver preferences: {:?}", i, p)?,
             PreferredKeyServer(k) => write!(
                 output,
                 "{}    Preferred keyserver: {}",

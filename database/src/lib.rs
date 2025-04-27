@@ -29,7 +29,7 @@ extern crate walkdir;
 extern crate zbase32;
 
 extern crate sequoia_openpgp as openpgp;
-use openpgp::{packet::UserID, parse::Parse, types::KeyFlags, Cert};
+use openpgp::{Cert, packet::UserID, parse::Parse, types::KeyFlags};
 
 pub mod types;
 use types::{Email, Fingerprint, KeyID};
@@ -45,7 +45,7 @@ mod stateful_tokens;
 pub use stateful_tokens::StatefulTokens;
 
 mod openpgp_utils;
-use openpgp_utils::{is_status_revoked, tpk_clean, tpk_filter_alive_emails, tpk_to_string, POLICY};
+use openpgp_utils::{POLICY, is_status_revoked, tpk_clean, tpk_filter_alive_emails, tpk_to_string};
 
 #[cfg(test)]
 mod test;

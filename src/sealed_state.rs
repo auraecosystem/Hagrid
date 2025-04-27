@@ -1,6 +1,6 @@
 use aes_gcm::{
-    aead::{Aead, OsRng},
     AeadCore, Aes256Gcm, Key, KeyInit, Nonce,
+    aead::{Aead, OsRng},
 };
 use sha2::{Digest, Sha256};
 

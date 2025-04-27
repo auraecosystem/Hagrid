@@ -1,7 +1,7 @@
 use crate::sealed_state::SealedState;
 
 use crate::Result;
-use serde::{de::DeserializeOwned, Serialize};
+use serde::{Serialize, de::DeserializeOwned};
 
 pub trait StatelessSerializable: Serialize + DeserializeOwned {}
 

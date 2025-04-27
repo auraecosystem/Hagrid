@@ -1,4 +1,4 @@
-use std::fs::{create_dir_all, remove_file, File};
+use std::fs::{File, create_dir_all, remove_file};
 use std::io::{Read, Write};
 use std::path::PathBuf;
 
@@ -23,7 +23,7 @@ impl StatefulTokens {
 
     pub fn new_token(&self, token_type: &str, payload: &[u8]) -> Result<String> {
         use rand::distributions::Alphanumeric;
-        use rand::{thread_rng, Rng};
+        use rand::{Rng, thread_rng};
 
         let mut rng = thread_rng();
         // samples from [a-zA-Z0-9]

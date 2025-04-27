@@ -6,7 +6,7 @@ use crate::Result;
 use gettext_macros::i18n;
 
 use crate::counters;
-use crate::database::{types::Email, types::Fingerprint, Database, KeyDatabase};
+use crate::database::{Database, KeyDatabase, types::Email, types::Fingerprint};
 use crate::mail;
 use crate::rate_limiter::RateLimiter;
 use crate::tokens::{self, StatelessSerializable};
@@ -135,7 +135,7 @@ pub fn vks_manage_post(
                 Some(i18n!(i18n.catalog, "Malformed address: {}"; request.search_term.as_str())),
                 i18n,
                 origin,
-            )
+            );
         }
     };
 
@@ -147,7 +147,7 @@ pub fn vks_manage_post(
                 Some(i18n!(i18n.catalog, "No key for address: {}"; request.search_term.as_str())),
                 i18n,
                 origin,
-            )
+            );
         }
         Err(e) => return MyResponse::ise(e),
     };

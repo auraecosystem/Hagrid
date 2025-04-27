@@ -26,9 +26,9 @@ use crate::rate_limiter::RateLimiter;
 use crate::template_helpers::TemplateOverrides;
 use crate::tokens;
 
+use crate::Result;
 use crate::database::types::Fingerprint;
 use crate::database::{Database, KeyDatabase, Query};
-use crate::Result;
 
 use std::convert::TryInto;
 
@@ -209,7 +209,7 @@ impl MyResponse {
 }
 
 mod templates {
-    use super::{util::get_commit_sha, I18n, RequestOrigin};
+    use super::{I18n, RequestOrigin, util::get_commit_sha};
 
     #[derive(Serialize)]
     pub struct FiveHundred {
@@ -598,12 +598,12 @@ pub mod tests {
     use std::fs::File;
     use std::io::Write;
     use std::path::Path;
-    use tempfile::{tempdir, TempDir};
+    use tempfile::{TempDir, tempdir};
 
+    use sequoia_openpgp::Cert;
     use sequoia_openpgp::cert::CertBuilder;
     use sequoia_openpgp::parse::Parse;
     use sequoia_openpgp::serialize::Serialize;
-    use sequoia_openpgp::Cert;
 
     use std::time::SystemTime;
 
@@ -737,10 +737,12 @@ pub mod tests {
         let response = client.get("/about").dispatch();
         assert_eq!(response.status(), Status::Ok);
         assert_eq!(response.content_type(), Some(ContentType::HTML));
-        assert!(response
-            .into_string()
-            .unwrap()
-            .contains("distribution and discovery"));
+        assert!(
+            response
+                .into_string()
+                .unwrap()
+                .contains("distribution and discovery")
+        );
 
         // Check that we see the privacy policy.
         let response = client.get("/about/privacy").dispatch();
@@ -764,10 +766,12 @@ pub mod tests {
         let response = client.get("/manage").dispatch();
         assert_eq!(response.status(), Status::Ok);
         assert_eq!(response.content_type(), Some(ContentType::HTML));
-        assert!(response
-            .into_string()
-            .unwrap()
-            .contains("any verified email address"));
+        assert!(
+            response
+                .into_string()
+                .unwrap()
+                .contains("any verified email address")
+        );
 
         assert_consistency(client.rocket());
     }
@@ -792,30 +796,36 @@ pub mod tests {
         let response = client.put("/").dispatch();
         assert_eq!(response.status(), Status::ServiceUnavailable);
         assert_eq!(response.content_type(), Some(ContentType::Plain));
-        assert!(response
-            .into_string()
-            .unwrap()
-            .contains("maintenance-message"));
+        assert!(
+            response
+                .into_string()
+                .unwrap()
+                .contains("maintenance-message")
+        );
 
         fs::remove_file(&maintenance_path).unwrap();
         // Check that we see the upload form.
         let response = client.get("/upload").dispatch();
         assert_eq!(response.status(), Status::Ok);
         assert_eq!(response.content_type(), Some(ContentType::HTML));
-        assert!(!response
-            .into_string()
-            .unwrap()
-            .contains("maintenance-message"));
+        assert!(
+            !response
+                .into_string()
+                .unwrap()
+                .contains("maintenance-message")
+        );
     }
 
     fn check_maintenance(client: &Client, uri: &str, content_type: ContentType) {
         let response = client.get(uri).dispatch();
         assert_eq!(response.status(), Status::ServiceUnavailable);
         assert_eq!(response.content_type(), Some(content_type));
-        assert!(response
-            .into_string()
-            .unwrap()
-            .contains("maintenance-message"));
+        assert!(
+            response
+                .into_string()
+                .unwrap()
+                .contains("maintenance-message")
+        );
     }
 
     #[test]
@@ -1362,10 +1372,12 @@ pub mod tests {
 
         let response_second = client.post(&confirm_uri).dispatch();
         assert_eq!(response_second.status(), Status::BadRequest);
-        assert!(response_second
-            .into_string()
-            .unwrap()
-            .contains("already been verified"));
+        assert!(
+            response_second
+                .into_string()
+                .unwrap()
+                .contains("already been verified")
+        );
     }
 
     fn check_mails_and_confirm_deletion(client: &Client, filemail_path: &Path, address: &str) {
