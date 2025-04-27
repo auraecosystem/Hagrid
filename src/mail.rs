@@ -336,12 +336,7 @@ mod test {
         let headers: Vec<_> = mail_content
             .lines()
             .filter(|line| line.contains(": "))
-            .map(|line| {
-                let mut it = line.splitn(2, ": ");
-                let h = it.next().unwrap();
-                let v = it.next().unwrap();
-                (h, v)
-            })
+            .map(|line| line.split_once(": ").unwrap())
             .collect();
         assert!(headers.contains(&("Content-Type", "text/plain; charset=utf-8")));
         assert!(headers.contains(&("Content-Type", "text/html; charset=utf-8")));
