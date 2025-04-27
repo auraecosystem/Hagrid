@@ -996,7 +996,7 @@ impl PacketDumper {
                     "{}    Reason for revocation: {}{}{}",
                     i,
                     code,
-                    if reason.len() > 0 { ", " } else { "" },
+                    if reason.is_empty() { "" } else { ", " },
                     reason
                 )?
             }
