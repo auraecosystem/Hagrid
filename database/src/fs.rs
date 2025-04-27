@@ -345,7 +345,7 @@ pub struct FilesystemTransaction<'a> {
     _flock: FlockMutexGuard,
 }
 
-impl<'a> FilesystemTransaction<'a> {
+impl FilesystemTransaction<'_> {
     fn link_email_vks(&self, email: &Email, fpr: &Fingerprint) -> Result<()> {
         let path = self.db.fingerprint_to_path_published(fpr);
         let link = self.db.link_by_email(email);

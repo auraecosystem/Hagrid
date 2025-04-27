@@ -138,7 +138,7 @@ fn query_simple<T: rusqlite::types::FromSql>(
         .expect("query exection must not fail")
 }
 
-impl<'a> DatabaseTransaction<'a> for SqliteTransaction {
+impl DatabaseTransaction<'_> for SqliteTransaction {
     type TempCert = Vec<u8>;
 
     fn commit(self) -> Result<()> {

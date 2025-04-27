@@ -37,7 +37,7 @@ pub struct SessionKeyDisplay<'a> {
 }
 
 /// Print the session key without prefix in hexadecimal representation.
-impl<'a> std::fmt::Display for SessionKeyDisplay<'a> {
+impl std::fmt::Display for SessionKeyDisplay<'_> {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         let sk = self.csk;
         write!(f, "{}", hex::encode(&sk.session_key))
