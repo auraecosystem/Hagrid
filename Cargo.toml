@@ -15,49 +15,89 @@ members = [
     "tester",
 ]
 
-[dependencies]
-hagrid-database = { path = "database" }
-chrono = "0.4"
+[workspace.dependencies]
 anyhow = "1"
-rocket = { version = "0.5", features = [ "json" ] }
-rocket_dyn_templates = { version = "0.1", features = ["handlebars"] }
-rocket_codegen = "0.5"
-sequoia-openpgp =  { version = "=1.17.0", default-features = false, features = ["crypto-openssl"] }
-multipart = "0.18.0"
-serde = "1"
-serde_derive = "1"
-serde_json = "1"
-time = "0.1"
-tempfile = "3"
-structopt = "0.2"
-url = "1"
-num_cpus = "1"
+hagrid-database = { path = "database" }
 aes-gcm = "0.10"
-sha2 = "0.10"
 base64 = "0.10"
-uuid = { version = "0.7", features = [ "v4" ] }
-rocket_prometheus = "0.10"
-lazy_static = "1"
+chrono = "0.4"
+clap = "2"
+fs2 = "0.4"
+gettext = "0.4"
 gettext-macros = "0.6"
 gettext-utils = "0.1"
-gettext = "0.4"
 glob = "0.3"
+hex = "0.3"
 hyperx = "1.4"
-# this is a slightly annoying update, so keeping this back for now
-lettre = { version = "=0.10.0-rc.5", default-features = false, features = ["builder", "file-transport", "sendmail-transport", "smtp-transport"] }
+idna = "0.1"
+indicatif = "0.11"
+lazy_static = "1"
+lettre = { version = "=0.10.0-rc.5", default-features = false }
+log = "0"
+num_cpus = "1"
+pathdiff = "0.1"
+r2d2 = "0.8"
+r2d2_sqlite = "0.24"
+rand = "0.6"
+regex = "1"
+rocket = "0.5"
+rocket_codegen = "0.5"
+rocket_dyn_templates = "0.1"
+rocket_i18n = { git = "https://github.com/Valodim/rocket_i18n", branch = "go-async", default-features = false }
+rocket_prometheus = "0.10"
+rusqlite = "0.31"
+self_cell = "1"
+serde = "1.0"
+serde_derive = "1"
+serde_json = "1"
+sha2 = "0.10"
+structopt = "0.2"
+tempfile = "3"
+time = "0.1"
+toml = "0.5"
+url = "1"
+uuid = "0.7"
+vergen = "3"
+walkdir = "2"
+zbase32 = "0.1"
 
-[dependencies.rocket_i18n]
-# git = "https://github.com/Plume-org/rocket_i18n"
-git = "https://github.com/Valodim/rocket_i18n"
-branch = "go-async"
-default-features = false
-features = ["rocket"]
+[dependencies]
+hagrid-database = { workspace = true }
+chrono = { workspace = true }
+anyhow = { workspace = true }
+rocket = { workspace = true, features = ["json"] }
+rocket_dyn_templates = { workspace = true, features = ["handlebars"] }
+rocket_codegen = { workspace = true }
+sequoia-openpgp =  { version = "=1.17.0", default-features = false, features = ["crypto-openssl"] }
+multipart = "0.18.0"
+serde = { workspace = true }
+serde_derive = { workspace = true }
+serde_json = { workspace = true }
+time = { workspace = true }
+tempfile = { workspace = true }
+structopt = { workspace = true }
+url = { workspace = true }
+num_cpus = { workspace = true }
+aes-gcm = { workspace = true }
+sha2 = { workspace = true }
+base64 = { workspace = true }
+uuid = { workspace = true, features = ["v4"] }
+rocket_prometheus = { workspace = true }
+lazy_static = { workspace = true }
+gettext-macros = { workspace = true }
+gettext-utils = { workspace = true }
+gettext = { workspace = true }
+glob = { workspace = true }
+hyperx = { workspace = true }
+# this is a slightly annoying update, so keeping this back for now
+lettre = { workspace = true, features = ["builder", "file-transport", "sendmail-transport", "smtp-transport"] }
+rocket_i18n= { workspace = true, features = ["rocket"] }
 
 [build-dependencies]
-vergen = "3"
+vergen = { workspace = true }
 
 [dev-dependencies]
-regex = "1"
+regex = { workspace = true }
 
 [[bin]]
 name = "hagrid"

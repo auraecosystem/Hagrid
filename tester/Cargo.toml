@@ -5,18 +5,18 @@ authors = ["Vincent Breitmoser <look@my.amazin.horse>"]
 edition = "2024"
 
 [dependencies]
-anyhow = "1"
+anyhow = { workspace = true }
 sequoia-openpgp =  { version = "1", default-features = false, features = ["crypto-openssl"] }
-log = "0"
-rand = "0.6"
-serde = { version = "1.0", features = ["derive"] }
-serde_derive = "1"
-serde_json = "1"
-time = "0.1"
-url = "1"
-hex = "0.3"
-base64 = "0.10"
-idna = "0.1"
-fs2 = "0.4"
-clap = "2"
-indicatif = "0.11"
+log = { workspace = true }
+rand = { workspace = true }
+serde = { workspace = true, features = ["derive"] }
+serde_derive = { workspace = true }
+serde_json = { workspace = true }
+time = { workspace = true }
+url = { workspace = true }
+hex = { workspace = true }
+base64 = { workspace = true }
+idna = { workspace = true }
+fs2 = { workspace = true }
+clap = { workspace = true }
+indicatif = { workspace = true }
