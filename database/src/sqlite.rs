@@ -290,7 +290,7 @@ impl<'a> Database<'a> for Sqlite {
                 "SELECT primary_fingerprint FROM emails WHERE email = ?1",
                 params![email],
             ),
-            _ => return None,
+            _ => None,
         }
     }
 

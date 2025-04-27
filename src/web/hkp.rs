@@ -166,10 +166,10 @@ fn pks_add_ok(
         return "Upload successful.".to_string();
     }
 
-    return format!(
+    format!(
         "Upload successful. Please note that identity information will only be published after verification. See {baseuri}/about/usage#gnupg-upload",
         baseuri = origin.get_base_uri()
-    );
+    )
 }
 
 fn send_welcome_mail(
