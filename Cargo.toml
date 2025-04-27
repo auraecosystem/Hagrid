@@ -6,6 +6,7 @@ build = "build.rs"
 default-run = "hagrid"
 edition = "2024"
 rust-version = "1.86"
+resolver = "3"
 
 [workspace]
 members = [
