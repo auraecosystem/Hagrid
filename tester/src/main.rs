@@ -75,7 +75,7 @@ fn main() -> Result<()> {
         generate::do_generate(
             count,
             output_certs.as_path(),
-            output_fprs.as_ref().map(|f| f.as_path()),
+            output_fprs.as_deref(),
         )?;
     } else if let Some(matches) = matches.subcommand_matches("gen-reqs") {
         let host = matches.value_of("host").unwrap();

@@ -355,7 +355,7 @@ pub async fn process_post_form(
     // application/x-www-form-urlencoded
     let buf = data.open(UPLOAD_LIMIT).into_bytes().await?;
 
-    for ValueField { name, value } in Form::values(&*String::from_utf8_lossy(&buf)) {
+    for ValueField { name, value } in Form::values(&String::from_utf8_lossy(&buf)) {
         let decoded_value = percent_decode(value.as_bytes())
             .decode_utf8()
             .map_err(|_| anyhow!("`Content-Type: application/x-www-form-urlencoded` not valid"))?;
