@@ -515,7 +515,13 @@ mod tests {
             .unwrap()
             .0;
 
-        assert!(!db.merge(k1).unwrap().into_tpk_status().email_status.is_empty());
+        assert!(
+            !db.merge(k1)
+                .unwrap()
+                .into_tpk_status()
+                .email_status
+                .is_empty()
+        );
         assert!(
             !db.merge(k2.clone())
                 .unwrap()

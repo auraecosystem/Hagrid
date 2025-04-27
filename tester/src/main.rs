@@ -72,11 +72,7 @@ fn main() -> Result<()> {
         let output_fprs: Option<PathBuf> = matches
             .value_of("fingerprints output file")
             .map(|s| s.parse().unwrap());
-        generate::do_generate(
-            count,
-            output_certs.as_path(),
-            output_fprs.as_deref(),
-        )?;
+        generate::do_generate(count, output_certs.as_path(), output_fprs.as_deref())?;
     } else if let Some(matches) = matches.subcommand_matches("gen-reqs") {
         let host = matches.value_of("host").unwrap();
         let fprs_file: PathBuf = matches

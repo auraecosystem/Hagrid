@@ -150,7 +150,7 @@ fn import_from_file(db: &KeyDatabase, input: &Path, multi_progress: &MultiProgre
         let key_fpr = match primary_key {
             Packet::PublicKey(key) => key.fingerprint(),
             Packet::SecretKey(key) => key.fingerprint(),
-            _ => return ,
+            _ => return,
         };
         let result = import_key(db, acc);
         if let Ok(ref result) = result {
@@ -173,7 +173,7 @@ fn import_from_file(db: &KeyDatabase, input: &Path, multi_progress: &MultiProgre
                 e
             );
             progress_bar.println(error);
-            return ;
+            return;
         }
         stats.update(result);
     })?;
