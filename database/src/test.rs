@@ -106,7 +106,7 @@ pub fn test_uid_verification<'a>(db: &'a mut impl Database<'a>) {
         let uid = key.userids().next().unwrap().userid().clone();
 
         assert!((uid == uid1) ^ (uid == uid2));
-        let email = Email::from_str(&String::from_utf8(uid.value().to_vec()).unwrap()).unwrap();
+        let email = Email::from_str(core::str::from_utf8(uid.value()).unwrap()).unwrap();
         assert_eq!(db.by_email(&email).unwrap(), raw);
 
         if email1 == email {
@@ -134,7 +134,7 @@ pub fn test_uid_verification<'a>(db: &'a mut impl Database<'a>) {
         let uid = key.userids().next().unwrap().userid().clone();
 
         assert!((uid == uid1) ^ (uid == uid2));
-        let email = Email::from_str(&String::from_utf8(uid.value().to_vec()).unwrap()).unwrap();
+        let email = Email::from_str(core::str::from_utf8(uid.value()).unwrap()).unwrap();
         assert_eq!(db.by_email(&email).unwrap(), raw);
 
         if email1 == email {
