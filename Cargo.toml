@@ -61,6 +61,7 @@ uuid = "0.7"
 vergen = "3"
 walkdir = "2"
 zbase32 = "0.1"
+sequoia-openpgp = { version = "1.17.0", default-features = false }
 
 [dependencies]
 hagrid-database = { workspace = true }
@@ -69,7 +70,7 @@ anyhow = { workspace = true }
 rocket = { workspace = true, features = ["json"] }
 rocket_dyn_templates = { workspace = true, features = ["handlebars"] }
 rocket_codegen = { workspace = true }
-sequoia-openpgp =  { version = "=1.17.0", default-features = false, features = ["crypto-openssl"] }
+sequoia-openpgp =  { workspace = true, features = ["crypto-openssl"] }
 multipart = { workspace = true }
 serde = { workspace = true }
 serde_derive = { workspace = true }
