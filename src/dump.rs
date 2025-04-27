@@ -122,7 +122,7 @@ where
                 let decrypted_with = if let Some(algo) = sk.symmetric_algo {
                     // We know which algorithm to use, so only try decrypting
                     // with that one.
-                    pp.decrypt(algo, &sk.session_key).is_ok().then(|| algo)
+                    pp.decrypt(algo, &sk.session_key).is_ok().then_some(algo)
                 } else {
                     // We don't know which algorithm to use,
                     // try to find one that decrypts the message.
