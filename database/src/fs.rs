@@ -9,7 +9,6 @@ use std::path::{Path, PathBuf};
 
 use pathdiff::diff_paths;
 use std::time::SystemTime;
-use tempfile;
 use url::form_urlencoded;
 
 use crate::Result;
