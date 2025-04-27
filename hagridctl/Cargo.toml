@@ -8,7 +8,7 @@ edition = "2024"
 hagrid-database = { workspace = true }
 anyhow = { workspace = true }
 sequoia-openpgp =  { version = "1.17.0", default-features = false, features = ["crypto-openssl"] }
-multipart = "0"
+multipart = { workspace = true }
 log = { workspace = true }
 rand = { workspace = true }
 serde = { workspace = true, features = ["derive"] }

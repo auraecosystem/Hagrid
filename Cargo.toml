@@ -34,6 +34,7 @@ indicatif = "0.11"
 lazy_static = "1"
 lettre = { version = "=0.10.0-rc.5", default-features = false }
 log = "0"
+multipart = "~0.18"
 num_cpus = "1"
 pathdiff = "0.1"
 r2d2 = "0.8"
@@ -69,7 +70,7 @@ rocket = { workspace = true, features = ["json"] }
 rocket_dyn_templates = { workspace = true, features = ["handlebars"] }
 rocket_codegen = { workspace = true }
 sequoia-openpgp =  { version = "=1.17.0", default-features = false, features = ["crypto-openssl"] }
-multipart = "0.18.0"
+multipart = { workspace = true }
 serde = { workspace = true }
 serde_derive = { workspace = true }
 serde_json = { workspace = true }
