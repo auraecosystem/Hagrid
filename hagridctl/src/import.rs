@@ -55,7 +55,7 @@ pub fn do_import(config: &HagridConfig, input_files: Vec<PathBuf>) -> Result<()>
 }
 
 fn setup_chunks(mut input_files: Vec<PathBuf>, num_threads: usize) -> Vec<Vec<PathBuf>> {
-    let chunk_size = (input_files.len() + (num_threads - 1)) / num_threads;
+    let chunk_size = input_files.len().div_ceil(num_threads);
     (0..num_threads)
         .map(|_| {
             let len = input_files.len();
