@@ -10,23 +10,23 @@ use rocket::data::ByteUnit;
 use rocket::form::Form;
 use rocket::form::ValueField;
 use rocket::http::ContentType;
-use rocket_i18n::I18n;
 use rocket::uri;
 use rocket::{get, post, put};
+use rocket_i18n::I18n;
 use url::percent_encoding::percent_decode;
 
-use hagrid_database::{Database, KeyDatabase, Query, StatefulTokens};
 use crate::i18n_helpers::describe_query_error;
 use crate::mail;
 use crate::rate_limiter::RateLimiter;
 use crate::tokens;
 use crate::web::{MyResponse, RequestOrigin};
+use hagrid_database::{Database, KeyDatabase, Query, StatefulTokens};
 
-use std::collections::HashMap;
-use std::io::Cursor;
-use anyhow::anyhow;
 use crate::web::vks;
 use crate::web::vks::response::*;
+use anyhow::anyhow;
+use std::collections::HashMap;
+use std::io::Cursor;
 
 const UPLOAD_LIMIT: ByteUnit = ByteUnit::Mebibyte(1);
 

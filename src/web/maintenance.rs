@@ -1,15 +1,15 @@
 use rocket::fairing::{Fairing, Info, Kind};
 use rocket::http::Method;
 use rocket::{Data, Request};
-use rocket::{async_trait, uri, get};
+use rocket::{async_trait, get, uri};
 use rocket_dyn_templates::Template;
 use rocket_i18n::I18n;
 use serde_json::json;
 
+use crate::web::MyResponse;
+use serde_derive::Serialize;
 use std::fs;
 use std::path::PathBuf;
-use serde_derive::Serialize;
-use crate::web::MyResponse;
 
 use super::util::get_commit_sha;
 

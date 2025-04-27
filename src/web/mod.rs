@@ -3,9 +3,9 @@ use rocket::figment::Figment;
 use rocket::fs::NamedFile;
 use rocket::http::{Header, Status};
 use rocket::outcome::Outcome;
-use rocket::{async_trait, request, get, routes};
 use rocket::response::status::Custom;
 use rocket::response::{Responder, Response};
+use rocket::{async_trait, get, request, routes};
 use rocket_dyn_templates::{Engines, Template};
 use rocket_i18n::I18n;
 use rocket_prometheus::PrometheusMetrics;
@@ -27,7 +27,7 @@ use crate::template_helpers::TemplateOverrides;
 use crate::tokens;
 
 use crate::Result;
-use hagrid_database::{Database, KeyDatabase, Query, types::Fingerprint, StatefulTokens};
+use hagrid_database::{Database, KeyDatabase, Query, StatefulTokens, types::Fingerprint};
 
 use std::convert::TryInto;
 
@@ -208,8 +208,8 @@ impl MyResponse {
 }
 
 mod templates {
-    use serde_derive::Serialize;
     use super::{I18n, RequestOrigin, util::get_commit_sha};
+    use serde_derive::Serialize;
 
     #[derive(Serialize)]
     pub struct FiveHundred {

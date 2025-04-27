@@ -6,11 +6,14 @@ use std::time::SystemTime;
 
 use rocket::Data;
 use rocket::http::ContentType;
-use rocket_i18n::I18n;
 use rocket::{get, post};
+use rocket_i18n::I18n;
 use url::percent_encoding::{DEFAULT_ENCODE_SET, utf8_percent_encode};
 
-use hagrid_database::{Database, KeyDatabase, Query, types::{Email, Fingerprint, KeyID}};
+use hagrid_database::{
+    Database, KeyDatabase, Query,
+    types::{Email, Fingerprint, KeyID},
+};
 
 use crate::i18n_helpers::describe_query_error;
 use crate::rate_limiter::RateLimiter;

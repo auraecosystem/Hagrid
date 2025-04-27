@@ -3,12 +3,14 @@
 use std::convert::TryFrom;
 use std::str::FromStr;
 
-use sequoia_openpgp::{serialize::SerializeInto, Cert, packet::UserID, parse::Parse, types::KeyFlags};
+use sequoia_openpgp::{
+    Cert, packet::UserID, parse::Parse, serialize::SerializeInto, types::KeyFlags,
+};
 
 use chrono::prelude::Utc;
 
-use anyhow::{anyhow, Result};
-use log::{info, error};
+use anyhow::{Result, anyhow};
+use log::{error, info};
 
 pub mod types;
 use types::{Email, Fingerprint, KeyID};

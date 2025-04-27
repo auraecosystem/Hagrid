@@ -1,13 +1,14 @@
 use crate::Result;
 
 use crate::counters;
-use hagrid_database::{
-    Database, EmailAddressStatus, ImportResult, KeyDatabase, StatefulTokens, TpkStatus, types::{Email, Fingerprint}
-};
 use crate::mail;
 use crate::rate_limiter::RateLimiter;
 use crate::tokens::{self, StatelessSerializable};
 use crate::web::RequestOrigin;
+use hagrid_database::{
+    Database, EmailAddressStatus, ImportResult, KeyDatabase, StatefulTokens, TpkStatus,
+    types::{Email, Fingerprint},
+};
 
 use gettext_macros::i18n;
 use rocket_i18n::I18n;
@@ -17,12 +18,12 @@ use sequoia_openpgp::armor::ReaderMode;
 use sequoia_openpgp::cert::CertParser;
 use sequoia_openpgp::parse::{Dearmor, PacketParserBuilder, Parse};
 
+use self::response::*;
+use anyhow::anyhow;
+use serde_derive::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::convert::TryFrom;
 use std::io::Read;
-use anyhow::anyhow;
-use serde_derive::{Deserialize, Serialize};
-use self::response::*;
 
 pub mod request {
     use serde_derive::Deserialize;
@@ -42,8 +43,8 @@ pub mod request {
 pub mod response {
     use hagrid_database::types::Email;
 
-    use std::collections::HashMap;
     use serde_derive::{Deserialize, Serialize};
+    use std::collections::HashMap;
 
     #[derive(Debug, Serialize, Deserialize, PartialEq, Eq)]
     pub enum EmailStatus {

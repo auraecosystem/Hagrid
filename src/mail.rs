@@ -1,10 +1,10 @@
-use std::path::{Path, PathBuf};
-use anyhow::anyhow;
 use crate::counters;
+use anyhow::anyhow;
 use lettre::message::{Mailbox, MultiPart, SinglePart, header};
 use lettre::{FileTransport, SendmailTransport, SmtpTransport, Transport as LettreTransport};
 use rocket_dyn_templates::handlebars::Handlebars;
 use serde::Serialize;
+use std::path::{Path, PathBuf};
 use uuid::Uuid;
 
 use gettext_macros::i18n;

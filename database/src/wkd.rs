@@ -1,5 +1,5 @@
-use anyhow::anyhow;
 use super::Result;
+use anyhow::anyhow;
 use sequoia_openpgp::types::HashAlgorithm;
 use zbase32;
 

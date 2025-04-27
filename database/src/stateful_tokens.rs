@@ -2,9 +2,9 @@ use std::fs::{File, create_dir_all, remove_file};
 use std::io::{Read, Write};
 use std::path::PathBuf;
 
-use std::str;
-use log::info;
 use crate::Result;
+use log::info;
+use std::str;
 
 pub struct StatefulTokens {
     token_dir: PathBuf,

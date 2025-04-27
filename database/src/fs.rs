@@ -7,10 +7,10 @@ use std::io::Write;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
-use pathdiff::diff_paths;
-use std::time::SystemTime;
 use anyhow::{anyhow, format_err};
 use log::info;
+use pathdiff::diff_paths;
+use std::time::SystemTime;
 use url::form_urlencoded;
 
 use crate::Result;

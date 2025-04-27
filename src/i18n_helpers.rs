@@ -1,5 +1,5 @@
-use hagrid_database::Query;
 use gettext_macros::i18n;
+use hagrid_database::Query;
 use rocket_i18n::I18n;
 
 pub fn describe_query_error(i18n: &I18n, q: &Query) -> String {

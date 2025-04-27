@@ -1,8 +1,7 @@
 use std::convert::TryFrom;
 
 use sequoia_openpgp::{
-    Result,
-    Cert, cert::prelude::*, policy::StandardPolicy, serialize::SerializeInto as _,
+    Cert, Result, cert::prelude::*, policy::StandardPolicy, serialize::SerializeInto as _,
     types::RevocationStatus,
 };
 

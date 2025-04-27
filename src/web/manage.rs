@@ -5,15 +5,15 @@ use rocket_i18n::I18n;
 
 use crate::Result;
 
-use gettext_macros::i18n;
-use serde_derive::{Deserialize, Serialize};
 use crate::counters;
-use hagrid_database::{Database, KeyDatabase, types::Email, types::Fingerprint, Query};
 use crate::mail;
 use crate::rate_limiter::RateLimiter;
 use crate::tokens::{self, StatelessSerializable};
 use crate::web::vks_web;
 use crate::web::{MyResponse, RequestOrigin};
+use gettext_macros::i18n;
+use hagrid_database::{Database, KeyDatabase, Query, types::Email, types::Fingerprint};
+use serde_derive::{Deserialize, Serialize};
 
 use std::convert::TryFrom;
 use std::convert::TryInto;

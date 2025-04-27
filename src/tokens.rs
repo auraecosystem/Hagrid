@@ -1,5 +1,5 @@
-use anyhow::anyhow;
 use crate::sealed_state::SealedState;
+use anyhow::anyhow;
 
 use crate::Result;
 use serde::{Serialize, de::DeserializeOwned};

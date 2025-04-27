@@ -1,8 +1,8 @@
 #![recursion_limit = "1024"]
 
 use anyhow::Result;
-use rocket::launch;
 use gettext_macros::init_i18n;
+use rocket::launch;
 
 #[cfg(debug_assertions)]
 init_i18n!("hagrid", en, de, ja);

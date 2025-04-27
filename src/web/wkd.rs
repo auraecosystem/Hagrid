@@ -1,5 +1,5 @@
-use hagrid_database::{Database, KeyDatabase};
 use crate::web::MyResponse;
+use hagrid_database::{Database, KeyDatabase};
 use rocket::get;
 
 // WKD queries

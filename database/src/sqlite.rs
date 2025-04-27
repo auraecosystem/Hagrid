@@ -5,12 +5,12 @@ use std::fs::create_dir_all;
 use std::path::PathBuf;
 use std::str::FromStr;
 
-use std::time::{SystemTime, UNIX_EPOCH};
-use anyhow::format_err;
 use crate::Result;
 use crate::types::{Email, Fingerprint, KeyID};
 use crate::{Database, Query};
+use anyhow::format_err;
 use sequoia_openpgp::{Cert, policy::StandardPolicy};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use r2d2_sqlite::SqliteConnectionManager;
 use r2d2_sqlite::rusqlite::OptionalExtension;

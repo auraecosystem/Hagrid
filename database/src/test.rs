@@ -21,11 +21,11 @@ use std::str::FromStr;
 use crate::types::{Email, Fingerprint, KeyID};
 use crate::{Database, Query};
 use sequoia_openpgp::{
-    cert::{CertBuilder, UserIDRevocationBuilder},
     Cert, Packet,
+    cert::{CertBuilder, UserIDRevocationBuilder},
     packet::{UserID, signature::*},
     parse::Parse,
-    types::{KeyFlags, ReasonForRevocation, SignatureType, RevocationStatus},
+    types::{KeyFlags, ReasonForRevocation, RevocationStatus, SignatureType},
 };
 
 use crate::openpgp_utils::POLICY;

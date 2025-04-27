@@ -4,14 +4,14 @@ use std::result;
 use std::str::FromStr;
 
 use crate::Result;
-use anyhow::{anyhow, Error};
+use anyhow::{Error, anyhow};
 use hex::ToHex;
-use sequoia_openpgp::packet::UserID;
 use r2d2_sqlite::rusqlite::types::FromSql;
 use r2d2_sqlite::rusqlite::types::FromSqlError;
 use r2d2_sqlite::rusqlite::types::FromSqlResult;
 use r2d2_sqlite::rusqlite::types::ToSql;
 use r2d2_sqlite::rusqlite::types::ValueRef;
+use sequoia_openpgp::packet::UserID;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 /// Holds a normalized email address.

@@ -8,12 +8,12 @@ use std::thread;
 
 use anyhow::Result;
 
-use sequoia_openpgp as openpgp;
 use openpgp::Packet;
 use openpgp::parse::{PacketParser, PacketParserResult, Parse};
+use sequoia_openpgp as openpgp;
 
-use hagrid_database as database;
 use database::{Database, EmailAddressStatus, ImportResult, KeyDatabase};
+use hagrid_database as database;
 
 use indicatif::{MultiProgress, ProgressBar, ProgressStyle};
 
