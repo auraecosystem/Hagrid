@@ -86,9 +86,7 @@ pub fn tpk_clean(tpk: &Cert) -> Result<Cert> {
 pub fn tpk_filter_alive_emails(tpk: &Cert, emails: &[Email]) -> Cert {
     tpk.clone().retain_userids(|uid| {
         let is_exportable = uid.self_signatures().any(|s| s.exportable().is_ok());
-        if !is_exportable {
-            false
-        } else if is_status_revoked(uid.revocation_status(&POLICY, None)) {
+        if !is_exportable || is_status_revoked(uid.revocation_status(&POLICY, None)) {
             false
         } else if let Ok(email) = Email::try_from(uid.userid()) {
             emails.contains(&email)
