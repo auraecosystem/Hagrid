@@ -9,8 +9,7 @@ use std::thread;
 use sequoia_openpgp::Packet;
 use sequoia_openpgp::parse::{PacketParser, PacketParserResult, Parse};
 
-use database::{Database, EmailAddressStatus, ImportResult, KeyDatabase};
-use hagrid_database as database;
+use hagrid_database::{Database, EmailAddressStatus, ImportResult, KeyDatabase};
 
 use indicatif::{MultiProgress, ProgressBar, ProgressStyle};
 
