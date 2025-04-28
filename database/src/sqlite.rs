@@ -36,7 +36,9 @@ impl Sqlite {
     }
 
     #[cfg(test)]
-    fn build_pool(manager: SqliteConnectionManager) -> anyhow::Result<r2d2::Pool<SqliteConnectionManager>> {
+    fn build_pool(
+        manager: SqliteConnectionManager,
+    ) -> anyhow::Result<r2d2::Pool<SqliteConnectionManager>> {
         #[derive(Copy, Clone, Debug)]
         pub struct LogConnectionCustomizer;
         impl<E> r2d2::CustomizeConnection<rusqlite::Connection, E> for LogConnectionCustomizer {
@@ -59,7 +61,9 @@ impl Sqlite {
     }
 
     #[cfg(not(test))]
-    fn build_pool(manager: SqliteConnectionManager) -> anyhow::Result<r2d2::Pool<SqliteConnectionManager>> {
+    fn build_pool(
+        manager: SqliteConnectionManager,
+    ) -> anyhow::Result<r2d2::Pool<SqliteConnectionManager>> {
         Ok(r2d2::Pool::builder().build(manager)?)
     }
 

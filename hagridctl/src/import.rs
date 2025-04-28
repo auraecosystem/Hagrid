@@ -125,7 +125,11 @@ fn import_from_files(
     Ok(())
 }
 
-fn import_from_file(db: &KeyDatabase, input: &Path, multi_progress: &MultiProgress) -> anyhow::Result<()> {
+fn import_from_file(
+    db: &KeyDatabase,
+    input: &Path,
+    multi_progress: &MultiProgress,
+) -> anyhow::Result<()> {
     let input_file = File::open(input)?;
 
     let bytes_total = input_file.metadata()?.len();

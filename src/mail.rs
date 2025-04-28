@@ -71,7 +71,12 @@ impl Service {
     }
 
     /// Sends mail by storing it in the given directory.
-    pub fn filemail(from: &str, base_uri: &str, template_dir: &Path, path: &Path) -> anyhow::Result<Self> {
+    pub fn filemail(
+        from: &str,
+        base_uri: &str,
+        template_dir: &Path,
+        path: &Path,
+    ) -> anyhow::Result<Self> {
         Self::new(
             from,
             base_uri,
@@ -80,7 +85,12 @@ impl Service {
         )
     }
 
-    fn new(from: &str, base_uri: &str, template_dir: &Path, transport: Transport) -> anyhow::Result<Self> {
+    fn new(
+        from: &str,
+        base_uri: &str,
+        template_dir: &Path,
+        transport: Transport,
+    ) -> anyhow::Result<Self> {
         let templates = template_helpers::load_handlebars(template_dir)?;
         let domain = url::Url::parse(base_uri)?
             .host_str()

@@ -45,10 +45,7 @@ use crate::web::maintenance::MaintenanceMode;
 pub struct HagridTemplate(&'static str, serde_json::Value, I18n, RequestOrigin);
 
 impl<'r> Responder<'r, 'static> for HagridTemplate {
-    fn respond_to(
-        self,
-        req: &'r rocket::Request,
-    ) -> Result<Response<'static>, Status> {
+    fn respond_to(self, req: &'r rocket::Request) -> Result<Response<'static>, Status> {
         let HagridTemplate(tmpl, ctx, i18n, origin) = self;
 
         let template_overrides: &TemplateOverrides = req

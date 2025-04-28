@@ -125,7 +125,11 @@ pub trait DatabaseTransaction<'a> {
 
     fn write_to_temp(&self, content: &[u8]) -> anyhow::Result<Self::TempCert>;
     fn move_tmp_to_full(&self, content: Self::TempCert, fpr: &Fingerprint) -> anyhow::Result<()>;
-    fn move_tmp_to_published(&self, content: Self::TempCert, fpr: &Fingerprint) -> anyhow::Result<()>;
+    fn move_tmp_to_published(
+        &self,
+        content: Self::TempCert,
+        fpr: &Fingerprint,
+    ) -> anyhow::Result<()>;
     fn move_tmp_to_published_wkd(
         &self,
         content: Option<Self::TempCert>,
@@ -447,7 +451,11 @@ pub trait Database<'a>: Sync + Send {
     ///    - abort if any problems come up!
     /// 5. Move full and published temporary Cert to their location
     /// 6. Update all symlinks
-    fn set_email_published(&'a self, fpr_primary: &Fingerprint, email_new: &Email) -> anyhow::Result<()> {
+    fn set_email_published(
+        &'a self,
+        fpr_primary: &Fingerprint,
+        email_new: &Email,
+    ) -> anyhow::Result<()> {
         let tx = self.transaction()?;
 
         self.unlink_email_if_other(&tx, fpr_primary, email_new)?;
