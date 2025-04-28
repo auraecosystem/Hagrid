@@ -6,9 +6,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::thread;
 
-use openpgp::Packet;
-use openpgp::parse::{PacketParser, PacketParserResult, Parse};
-use sequoia_openpgp as openpgp;
+use sequoia_openpgp::Packet;
+use sequoia_openpgp::parse::{PacketParser, PacketParserResult, Parse};
 
 use database::{Database, EmailAddressStatus, ImportResult, KeyDatabase};
 use hagrid_database as database;
@@ -209,5 +208,5 @@ fn read_file_to_tpks(
 }
 
 fn import_key(db: &KeyDatabase, packets: Vec<Packet>) -> anyhow::Result<ImportResult> {
-    openpgp::Cert::from_packets(packets.into_iter()).and_then(|tpk| db.merge(tpk))
+    sequoia_openpgp::Cert::from_packets(packets.into_iter()).and_then(|tpk| db.merge(tpk))
 }

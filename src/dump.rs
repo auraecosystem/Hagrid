@@ -1,19 +1,18 @@
 use std::io::{self, Read};
 
-use self::openpgp::crypto::S2K;
-use self::openpgp::crypto::mpi;
-use self::openpgp::fmt::hex;
-use self::openpgp::packet::header::CTB;
-use self::openpgp::packet::prelude::*;
-use self::openpgp::packet::signature::subpacket::{Subpacket, SubpacketValue};
-use self::openpgp::packet::{Header, Signature, header::BodyLength};
-use self::openpgp::parse::{PacketParserResult, Parse, map::Map};
-use self::openpgp::types::{Duration, SymmetricAlgorithm, Timestamp};
-use self::openpgp::{Packet, Result};
-use sequoia_openpgp as openpgp;
+use sequoia_openpgp::crypto::S2K;
+use sequoia_openpgp::crypto::mpi;
+use sequoia_openpgp::fmt::hex;
+use sequoia_openpgp::packet::header::CTB;
+use sequoia_openpgp::packet::prelude::*;
+use sequoia_openpgp::packet::signature::subpacket::{Subpacket, SubpacketValue};
+use sequoia_openpgp::packet::{Header, Signature, header::BodyLength};
+use sequoia_openpgp::parse::{PacketParserResult, Parse, map::Map};
+use sequoia_openpgp::types::{Duration, SymmetricAlgorithm, Timestamp};
+use sequoia_openpgp::{Packet, Result};
 
 pub struct SessionKey {
-    pub session_key: openpgp::crypto::SessionKey,
+    pub session_key: sequoia_openpgp::crypto::SessionKey,
     pub symmetric_algo: Option<SymmetricAlgorithm>,
 }
 
@@ -94,7 +93,7 @@ pub fn dump<W>(
 where
     W: Into<Option<usize>>,
 {
-    let mut ppr = self::openpgp::parse::PacketParserBuilder::from_reader(input)?
+    let mut ppr = sequoia_openpgp::parse::PacketParserBuilder::from_reader(input)?
         .map(hex)
         .build()?;
     let mut message_encrypted = false;
@@ -334,7 +333,7 @@ impl PacketDumper {
         map: Option<&Map>,
         additional_fields: Option<&Vec<String>>,
     ) -> Result<()> {
-        use self::openpgp::Packet::*;
+        use sequoia_openpgp::Packet::*;
 
         if let Some(tag) = p.kind() {
             write!(output, "{}", tag)?;
@@ -652,7 +651,7 @@ impl PacketDumper {
             }
 
             UserAttribute(u) => {
-                use self::openpgp::packet::user_attribute::{Image, Subpacket};
+                use sequoia_openpgp::packet::user_attribute::{Image, Subpacket};
 
                 for subpacket in u.subpackets() {
                     match subpacket {
@@ -752,7 +751,7 @@ impl PacketDumper {
             SKESK(s) => {
                 writeln!(output, "{}  Version: {}", i, s.version())?;
                 match s {
-                    self::openpgp::packet::SKESK::V4(s) => {
+                    sequoia_openpgp::packet::SKESK::V4(s) => {
                         writeln!(output, "{}  Symmetric algo: {}", i, s.symmetric_algo())?;
                         write!(output, "{}  S2K: ", i)?;
                         self.dump_s2k(output, i, s.s2k())?;
@@ -761,7 +760,7 @@ impl PacketDumper {
                         }
                     }
 
-                    self::openpgp::packet::SKESK::V5(s) => {
+                    sequoia_openpgp::packet::SKESK::V5(s) => {
                         writeln!(output, "{}  Symmetric algo: {}", i, s.symmetric_algo())?;
                         writeln!(output, "{}  AEAD: {}", i, s.aead_algo())?;
                         write!(output, "{}  S2K: ", i)?;
