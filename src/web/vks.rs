@@ -1,5 +1,3 @@
-use crate::Result;
-
 use crate::counters;
 use crate::mail;
 use crate::rate_limiter::RateLimiter;
@@ -147,7 +145,7 @@ pub fn process_key(
     }
 }
 
-fn log_db_merge(import_result: Result<ImportResult>) -> Result<ImportResult> {
+fn log_db_merge(import_result: anyhow::Result<ImportResult>) -> anyhow::Result<ImportResult> {
     match import_result {
         Ok(ImportResult::New(_)) => counters::inc_key_upload("new"),
         Ok(ImportResult::Updated(_)) => counters::inc_key_upload("updated"),
@@ -260,7 +258,7 @@ fn check_tpk_state(
     token_stateless: &tokens::Service,
     i18n: &I18n,
     token: &str,
-) -> Result<(VerifyTpkState, TpkStatus)> {
+) -> anyhow::Result<(VerifyTpkState, TpkStatus)> {
     let verify_state = token_stateless
         .check::<VerifyTpkState>(token)
         .map_err(|_| {
@@ -280,7 +278,7 @@ fn send_verify_email(
     i18n: &I18n,
     fpr: &Fingerprint,
     email: &Email,
-) -> Result<()> {
+) -> anyhow::Result<()> {
     let token_content = (fpr.clone(), email.clone());
     let token_str = serde_json::to_string(&token_content)?;
     let token_verify = token_stateful.new_token("verify", token_str.as_bytes())?;
@@ -315,7 +313,7 @@ fn check_publish_token(
     db: &KeyDatabase,
     token_service: &StatefulTokens,
     token: String,
-) -> Result<(Fingerprint, Email)> {
+) -> anyhow::Result<(Fingerprint, Email)> {
     let payload = token_service.pop_token("verify", &token)?;
     let (fingerprint, email) = serde_json::from_str(&payload)?;
 

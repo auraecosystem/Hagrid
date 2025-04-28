@@ -5,7 +5,6 @@ use std::fs::create_dir_all;
 use std::path::PathBuf;
 use std::str::FromStr;
 
-use crate::Result;
 use crate::types::{Email, Fingerprint, KeyID};
 use crate::{Database, Query};
 use anyhow::format_err;
@@ -27,7 +26,7 @@ pub struct Sqlite {
 }
 
 impl Sqlite {
-    pub fn new_file(base_dir: impl Into<PathBuf>) -> Result<Self> {
+    pub fn new_file(base_dir: impl Into<PathBuf>) -> anyhow::Result<Self> {
         let base_dir: PathBuf = base_dir.into();
 
         let db_file = base_dir.join("keys.sqlite");
@@ -37,16 +36,16 @@ impl Sqlite {
     }
 
     #[cfg(test)]
-    fn build_pool(manager: SqliteConnectionManager) -> Result<r2d2::Pool<SqliteConnectionManager>> {
+    fn build_pool(manager: SqliteConnectionManager) -> anyhow::Result<r2d2::Pool<SqliteConnectionManager>> {
         #[derive(Copy, Clone, Debug)]
         pub struct LogConnectionCustomizer;
         impl<E> r2d2::CustomizeConnection<rusqlite::Connection, E> for LogConnectionCustomizer {
-            fn on_acquire(&self, conn: &mut rusqlite::Connection) -> std::result::Result<(), E> {
+            fn on_acquire(&self, conn: &mut rusqlite::Connection) -> Result<(), E> {
                 println!("Acquiring sqlite pool connection: {:?}", conn);
                 conn.trace(Some(|query| {
                     println!("{}", query);
                 }));
-                std::result::Result::Ok(())
+                Result::Ok(())
             }
 
             fn on_release(&self, conn: rusqlite::Connection) {
@@ -60,11 +59,11 @@ impl Sqlite {
     }
 
     #[cfg(not(test))]
-    fn build_pool(manager: SqliteConnectionManager) -> Result<r2d2::Pool<SqliteConnectionManager>> {
+    fn build_pool(manager: SqliteConnectionManager) -> anyhow::Result<r2d2::Pool<SqliteConnectionManager>> {
         Ok(r2d2::Pool::builder().build(manager)?)
     }
 
-    fn new_internal(base_dir: PathBuf, manager: SqliteConnectionManager) -> Result<Self> {
+    fn new_internal(base_dir: PathBuf, manager: SqliteConnectionManager) -> anyhow::Result<Self> {
         let keys_dir_log = base_dir.join("log");
         create_dir_all(&keys_dir_log)?;
 
@@ -112,7 +111,7 @@ self_cell! {
 }
 
 impl SqliteTransaction {
-    fn start(pool: &r2d2::Pool<SqliteConnectionManager>) -> Result<Self> {
+    fn start(pool: &r2d2::Pool<SqliteConnectionManager>) -> anyhow::Result<Self> {
         let conn = pool.get()?;
         Ok(Self::new(conn, |c| {
             Transaction::new_unchecked(c, rusqlite::TransactionBehavior::Deferred).unwrap()
@@ -139,17 +138,17 @@ fn query_simple<T: rusqlite::types::FromSql>(
 impl DatabaseTransaction<'_> for SqliteTransaction {
     type TempCert = Vec<u8>;
 
-    fn commit(self) -> Result<()> {
+    fn commit(self) -> anyhow::Result<()> {
         // we can't use tx().commit(), but we can cheat :)
         self.tx().execute_batch("COMMIT")?;
         Ok(())
     }
 
-    fn write_to_temp(&self, content: &[u8]) -> Result<Self::TempCert> {
+    fn write_to_temp(&self, content: &[u8]) -> anyhow::Result<Self::TempCert> {
         Ok(content.to_vec())
     }
 
-    fn move_tmp_to_full(&self, file: Self::TempCert, fpr: &Fingerprint) -> Result<()> {
+    fn move_tmp_to_full(&self, file: Self::TempCert, fpr: &Fingerprint) -> anyhow::Result<()> {
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .expect("Time went backwards")
@@ -166,7 +165,7 @@ impl DatabaseTransaction<'_> for SqliteTransaction {
         Ok(())
     }
 
-    fn move_tmp_to_published(&self, file: Self::TempCert, fpr: &Fingerprint) -> Result<()> {
+    fn move_tmp_to_published(&self, file: Self::TempCert, fpr: &Fingerprint) -> anyhow::Result<()> {
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .expect("Time went backwards")
@@ -183,7 +182,7 @@ impl DatabaseTransaction<'_> for SqliteTransaction {
         &self,
         file: Option<Self::TempCert>,
         fpr: &Fingerprint,
-    ) -> Result<()> {
+    ) -> anyhow::Result<()> {
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .expect("Time went backwards")
@@ -195,11 +194,11 @@ impl DatabaseTransaction<'_> for SqliteTransaction {
         Ok(())
     }
 
-    fn write_to_quarantine(&self, _fpr: &Fingerprint, _content: &[u8]) -> Result<()> {
+    fn write_to_quarantine(&self, _fpr: &Fingerprint, _content: &[u8]) -> anyhow::Result<()> {
         Ok(())
     }
 
-    fn link_email(&self, email: &Email, fpr: &Fingerprint) -> Result<()> {
+    fn link_email(&self, email: &Email, fpr: &Fingerprint) -> anyhow::Result<()> {
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .expect("Time went backwards")
@@ -216,7 +215,7 @@ impl DatabaseTransaction<'_> for SqliteTransaction {
         Ok(())
     }
 
-    fn unlink_email(&self, email: &Email, fpr: &Fingerprint) -> Result<()> {
+    fn unlink_email(&self, email: &Email, fpr: &Fingerprint) -> anyhow::Result<()> {
         self.tx()
             .execute(
                 "DELETE FROM emails WHERE email = ?1 AND primary_fingerprint = ?2",
@@ -226,7 +225,7 @@ impl DatabaseTransaction<'_> for SqliteTransaction {
         Ok(())
     }
 
-    fn link_fpr(&self, from_fpr: &Fingerprint, primary_fpr: &Fingerprint) -> Result<()> {
+    fn link_fpr(&self, from_fpr: &Fingerprint, primary_fpr: &Fingerprint) -> anyhow::Result<()> {
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .expect("Time went backwards")
@@ -247,7 +246,7 @@ impl DatabaseTransaction<'_> for SqliteTransaction {
         Ok(())
     }
 
-    fn unlink_fpr(&self, from_fpr: &Fingerprint, primary_fpr: &Fingerprint) -> Result<()> {
+    fn unlink_fpr(&self, from_fpr: &Fingerprint, primary_fpr: &Fingerprint) -> anyhow::Result<()> {
         self.tx().execute(
             "DELETE FROM cert_identifiers WHERE primary_fingerprint = ?1 AND fingerprint = ?2 AND keyid = ?3",
             params![primary_fpr, from_fpr, KeyID::from(from_fpr)],
@@ -259,11 +258,11 @@ impl DatabaseTransaction<'_> for SqliteTransaction {
 impl<'a> Database<'a> for Sqlite {
     type Transaction = SqliteTransaction;
 
-    fn transaction(&'a self) -> Result<Self::Transaction> {
+    fn transaction(&'a self) -> anyhow::Result<Self::Transaction> {
         SqliteTransaction::start(&self.pool)
     }
 
-    fn write_log_append(&self, _filename: &str, _fpr_primary: &Fingerprint) -> Result<()> {
+    fn write_log_append(&self, _filename: &str, _fpr_primary: &Fingerprint) -> anyhow::Result<()> {
         // this is done implicitly via created_at in sqlite, no need to do anything here
         Ok(())
     }
@@ -397,7 +396,7 @@ impl<'a> Database<'a> for Sqlite {
         &self,
         fpr: &Fingerprint,
         _fpr_target: &Fingerprint,
-    ) -> Result<Option<Fingerprint>> {
+    ) -> anyhow::Result<Option<Fingerprint>> {
         // a desync here cannot happen structurally, so always return true here
         Ok(Some(fpr.clone()))
     }
@@ -406,7 +405,7 @@ impl<'a> Database<'a> for Sqlite {
     ///
     /// Note that this operation may take a long time, and is
     /// generally only useful for testing.
-    fn check_consistency(&self) -> Result<()> {
+    fn check_consistency(&self) -> anyhow::Result<()> {
         let conn = self.pool.get().unwrap();
         let mut stmt = conn.prepare("SELECT primary_fingerprint, published FROM certs")?;
         let mut rows = stmt.query([])?;
@@ -467,7 +466,7 @@ impl<'a> Database<'a> for Sqlite {
         Ok(())
     }
 
-    fn get_last_log_entry(&self) -> Result<Fingerprint> {
+    fn get_last_log_entry(&self) -> anyhow::Result<Fingerprint> {
         let conn = self.pool.get().unwrap();
         Ok(conn.query_row(
             "SELECT primary_fingerprint FROM certs ORDER BY updated_at DESC LIMIT 1",
@@ -547,7 +546,7 @@ mod tests {
     }
 
     #[test]
-    fn xx_by_fpr_full() -> Result<()> {
+    fn xx_by_fpr_full() -> anyhow::Result<()> {
         let (_tmp_dir, db) = open_db();
         let fpr1 = Fingerprint::from_str(FINGERPRINT_1)?;
 
@@ -561,7 +560,7 @@ mod tests {
     }
 
     #[test]
-    fn xx_by_kid() -> Result<()> {
+    fn xx_by_kid() -> anyhow::Result<()> {
         let (_tmp_dir, db) = open_db();
         let fpr1 = Fingerprint::from_str(FINGERPRINT_1)?;
 
@@ -576,7 +575,7 @@ mod tests {
     }
 
     #[test]
-    fn xx_by_primary_fpr() -> Result<()> {
+    fn xx_by_primary_fpr() -> anyhow::Result<()> {
         let (_tmp_dir, db) = open_db();
         let fpr1 = Fingerprint::from_str(FINGERPRINT_1)?;
 
@@ -715,7 +714,7 @@ mod tests {
     }
 
     #[test]
-    fn attested_key_signatures() -> Result<()> {
+    fn attested_key_signatures() -> anyhow::Result<()> {
         let (_tmp_dir, mut db) = open_db();
         test::attested_key_signatures(&mut db)?;
         db.check_consistency()?;
@@ -723,7 +722,7 @@ mod tests {
     }
 
     #[test]
-    fn nonexportable_sigs() -> Result<()> {
+    fn nonexportable_sigs() -> anyhow::Result<()> {
         let (_tmp_dir, mut db) = open_db();
         test::nonexportable_sigs(&mut db)?;
         db.check_consistency()?;

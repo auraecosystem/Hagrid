@@ -1,5 +1,3 @@
-use crate::Result;
-
 use multipart::server::Multipart;
 use multipart::server::save::Entries;
 use multipart::server::save::SaveResult::*;
@@ -242,7 +240,7 @@ pub async fn process_post_form_data(
     i18n: I18n,
     cont_type: &ContentType,
     data: Data<'_>,
-) -> Result<UploadResponse> {
+) -> anyhow::Result<UploadResponse> {
     process_upload(db, tokens_stateless, rate_limiter, &i18n, data, cont_type).await
 }
 
@@ -358,7 +356,7 @@ pub async fn process_post_form(
     rate_limiter: &RateLimiter,
     i18n: &I18n,
     data: Data<'_>,
-) -> Result<UploadResponse> {
+) -> anyhow::Result<UploadResponse> {
     // application/x-www-form-urlencoded
     let buf = data.open(UPLOAD_LIMIT).into_bytes().await?;
 
@@ -388,7 +386,7 @@ async fn process_upload(
     i18n: &I18n,
     data: Data<'_>,
     cont_type: &ContentType,
-) -> Result<UploadResponse> {
+) -> anyhow::Result<UploadResponse> {
     // multipart/form-data
     let (_, boundary) = cont_type
         .params()
@@ -419,7 +417,7 @@ fn process_multipart(
     rate_limiter: &RateLimiter,
     i18n: &I18n,
     entries: Entries,
-) -> Result<UploadResponse> {
+) -> anyhow::Result<UploadResponse> {
     match entries.fields.get("keytext") {
         Some(ent) if ent.len() == 1 => {
             let reader = ent[0].data.readable()?;

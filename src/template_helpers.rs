@@ -3,7 +3,6 @@ use std::path::{Path, PathBuf};
 
 use rocket_dyn_templates::handlebars::Handlebars;
 
-use crate::Result;
 use crate::i18n::I18NHelper;
 use crate::web::get_i18n;
 
@@ -11,7 +10,7 @@ use crate::web::get_i18n;
 pub struct TemplateOverrides(String, HashSet<String>);
 
 impl TemplateOverrides {
-    pub fn load(template_path: &Path, localized_dir: &str) -> Result<Self> {
+    pub fn load(template_path: &Path, localized_dir: &str) -> anyhow::Result<Self> {
         load_localized_template_names(template_path, localized_dir)
             .map(|vec| Self(localized_dir.to_owned(), vec))
     }
@@ -29,7 +28,7 @@ impl TemplateOverrides {
 fn load_localized_template_names(
     template_path: &Path,
     localized_dir: &str,
-) -> Result<HashSet<String>> {
+) -> anyhow::Result<HashSet<String>> {
     let language_glob = template_path.join(localized_dir).join("*");
     glob::glob(language_glob.to_str().expect("valid glob path string"))
         .unwrap()
@@ -50,7 +49,7 @@ fn load_localized_template_names(
         .collect()
 }
 
-pub fn load_handlebars(template_dir: &Path) -> Result<Handlebars<'static>> {
+pub fn load_handlebars(template_dir: &Path) -> anyhow::Result<Handlebars<'static>> {
     let mut handlebars = Handlebars::new();
 
     let i18ns = get_i18n();

@@ -2,8 +2,6 @@ use std::fs;
 use std::path::PathBuf;
 use std::str::FromStr;
 
-use anyhow::Result;
-
 use clap::{App, Arg, SubCommand};
 use serde_derive::Deserialize;
 
@@ -30,7 +28,7 @@ pub struct HagridConfig {
     _maintenance_file: Option<PathBuf>,
 }
 
-fn main() -> Result<()> {
+fn main() -> anyhow::Result<()> {
     let matches = App::new("Hagrid Control")
         .version("0.1")
         .about("Control hagrid database externally")

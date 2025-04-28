@@ -3,8 +3,6 @@ use rocket::form::Form;
 use rocket::{get, post, uri};
 use rocket_i18n::I18n;
 
-use crate::Result;
-
 use crate::counters;
 use crate::mail;
 use crate::rate_limiter::RateLimiter;
@@ -213,7 +211,7 @@ pub fn vks_manage_unpublish_or_fail(
     token_service: &rocket::State<tokens::Service>,
     i18n: I18n,
     request: Form<forms::ManageDelete>,
-) -> Result<MyResponse> {
+) -> anyhow::Result<MyResponse> {
     let verify_token = token_service.check::<StatelessVerifyToken>(&request.token)?;
     let email = request.address.parse::<Email>()?;
 

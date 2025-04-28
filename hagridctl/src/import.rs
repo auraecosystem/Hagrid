@@ -6,8 +6,6 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::thread;
 
-use anyhow::Result;
-
 use openpgp::Packet;
 use openpgp::parse::{PacketParser, PacketParserResult, Parse};
 use sequoia_openpgp as openpgp;
@@ -25,7 +23,7 @@ use crate::HagridConfig;
 const NUM_THREADS_MAX: usize = 3;
 
 #[allow(clippy::needless_collect)]
-pub fn do_import(config: &HagridConfig, input_files: Vec<PathBuf>) -> Result<()> {
+pub fn do_import(config: &HagridConfig, input_files: Vec<PathBuf>) -> anyhow::Result<()> {
     let num_threads = min(NUM_THREADS_MAX, input_files.len());
     let input_file_chunks = setup_chunks(input_files, num_threads);
 
@@ -85,7 +83,7 @@ impl<'a> ImportStats<'a> {
         }
     }
 
-    fn update(&mut self, result: Result<ImportResult>) {
+    fn update(&mut self, result: anyhow::Result<ImportResult>) {
         // If a new TPK starts, parse and import.
         self.count_total += 1;
         match result {
@@ -117,7 +115,7 @@ fn import_from_files(
     config: &HagridConfig,
     input_files: Vec<PathBuf>,
     multi_progress: Arc<MultiProgress>,
-) -> Result<()> {
+) -> anyhow::Result<()> {
     let db = KeyDatabase::new_file(config.keys_internal_dir.as_ref().unwrap())?;
 
     for input_file in input_files {
@@ -127,7 +125,7 @@ fn import_from_files(
     Ok(())
 }
 
-fn import_from_file(db: &KeyDatabase, input: &Path, multi_progress: &MultiProgress) -> Result<()> {
+fn import_from_file(db: &KeyDatabase, input: &Path, multi_progress: &MultiProgress) -> anyhow::Result<()> {
     let input_file = File::open(input)?;
 
     let bytes_total = input_file.metadata()?.len();
@@ -183,7 +181,7 @@ fn import_from_file(db: &KeyDatabase, input: &Path, multi_progress: &MultiProgre
 fn read_file_to_tpks(
     reader: impl Read + Send + Sync,
     callback: &mut impl FnMut(Vec<Packet>),
-) -> Result<()> {
+) -> anyhow::Result<()> {
     let mut ppr = PacketParser::from_reader(reader)?;
     let mut acc = Vec::new();
 
@@ -206,6 +204,6 @@ fn read_file_to_tpks(
     Ok(())
 }
 
-fn import_key(db: &KeyDatabase, packets: Vec<Packet>) -> Result<ImportResult> {
+fn import_key(db: &KeyDatabase, packets: Vec<Packet>) -> anyhow::Result<ImportResult> {
     openpgp::Cert::from_packets(packets.into_iter()).and_then(|tpk| db.merge(tpk))
 }

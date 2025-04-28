@@ -4,8 +4,6 @@ use std::path::Path;
 
 use fs2::FileExt;
 
-use crate::Result;
-
 /// A minimalistic flock-based mutex.
 ///
 /// This just barely implements enough what we need from a mutex.
@@ -14,7 +12,7 @@ pub struct FlockMutexGuard {
 }
 
 impl FlockMutexGuard {
-    pub fn lock(path: impl AsRef<Path>) -> Result<Self> {
+    pub fn lock(path: impl AsRef<Path>) -> anyhow::Result<Self> {
         let file = File::open(path)?;
         while let Err(e) = file.lock_exclusive() {
             // According to flock(2), possible errors returned are:

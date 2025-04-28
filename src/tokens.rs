@@ -1,7 +1,6 @@
 use crate::sealed_state::SealedState;
 use anyhow::anyhow;
 
-use crate::Result;
 use serde::{Serialize, de::DeserializeOwned};
 use serde_derive::Deserialize;
 
@@ -40,7 +39,7 @@ impl Service {
         base64::encode_config(&token_sealed, base64::URL_SAFE_NO_PAD)
     }
 
-    pub fn check<T>(&self, token_encoded: &str) -> Result<T>
+    pub fn check<T>(&self, token_encoded: &str) -> anyhow::Result<T>
     where
         T: StatelessSerializable,
     {

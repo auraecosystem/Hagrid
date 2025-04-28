@@ -12,7 +12,6 @@ use rocket_i18n::I18n;
 
 use crate::template_helpers;
 
-use crate::Result;
 use hagrid_database::types::Email;
 
 mod context {
@@ -62,17 +61,17 @@ enum Transport {
 
 impl Service {
     /// Sends mail via sendmail.
-    pub fn sendmail(from: &str, base_uri: &str, template_dir: &Path) -> Result<Self> {
+    pub fn sendmail(from: &str, base_uri: &str, template_dir: &Path) -> anyhow::Result<Self> {
         Self::new(from, base_uri, template_dir, Transport::Sendmail)
     }
 
     /// Sends mail via local smtp server.
-    pub fn localsmtp(from: &str, base_uri: &str, template_dir: &Path) -> Result<Self> {
+    pub fn localsmtp(from: &str, base_uri: &str, template_dir: &Path) -> anyhow::Result<Self> {
         Self::new(from, base_uri, template_dir, Transport::LocalSmtp)
     }
 
     /// Sends mail by storing it in the given directory.
-    pub fn filemail(from: &str, base_uri: &str, template_dir: &Path, path: &Path) -> Result<Self> {
+    pub fn filemail(from: &str, base_uri: &str, template_dir: &Path, path: &Path) -> anyhow::Result<Self> {
         Self::new(
             from,
             base_uri,
@@ -81,7 +80,7 @@ impl Service {
         )
     }
 
-    fn new(from: &str, base_uri: &str, template_dir: &Path, transport: Transport) -> Result<Self> {
+    fn new(from: &str, base_uri: &str, template_dir: &Path, transport: Transport) -> anyhow::Result<Self> {
         let templates = template_helpers::load_handlebars(template_dir)?;
         let domain = url::Url::parse(base_uri)?
             .host_str()
@@ -105,7 +104,7 @@ impl Service {
         tpk_name: String,
         userid: &Email,
         token: &str,
-    ) -> Result<()> {
+    ) -> anyhow::Result<()> {
         let ctx = context::Verification {
             lang: i18n.lang.to_string(),
             primary_fp: tpk_name,
@@ -139,7 +138,7 @@ impl Service {
         tpk_name: String,
         recipient: &Email,
         link_path: &str,
-    ) -> Result<()> {
+    ) -> anyhow::Result<()> {
         let ctx = context::Manage {
             lang: i18n.lang.to_string(),
             primary_fp: tpk_name,
@@ -170,7 +169,7 @@ impl Service {
         tpk_name: String,
         userid: &Email,
         token: &str,
-    ) -> Result<()> {
+    ) -> anyhow::Result<()> {
         let ctx = context::Welcome {
             lang: "en".to_owned(),
             primary_fp: tpk_name,
@@ -195,7 +194,7 @@ impl Service {
         template: &str,
         locale: &str,
         ctx: impl Serialize,
-    ) -> Result<(String, String)> {
+    ) -> anyhow::Result<(String, String)> {
         let html = self
             .templates
             .render(&format!("{}/{}.htm", locale, template), &ctx)
@@ -217,7 +216,7 @@ impl Service {
         template: &str,
         locale: &str,
         ctx: impl Serialize,
-    ) -> Result<()> {
+    ) -> anyhow::Result<()> {
         let (html, txt) = self.render_template(template, locale, ctx)?;
 
         if cfg!(debug_assertions) {
@@ -275,7 +274,7 @@ impl Service {
 /// Returns and removes the first mail it finds from the given
 /// directory.
 #[cfg(test)]
-pub fn pop_mail(dir: &Path) -> Result<Option<String>> {
+pub fn pop_mail(dir: &Path) -> anyhow::Result<Option<String>> {
     use std::{fs, fs::read_to_string};
     for entry in fs::read_dir(dir)? {
         let entry = entry?;

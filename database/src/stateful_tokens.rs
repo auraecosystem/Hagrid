@@ -2,7 +2,6 @@ use std::fs::{File, create_dir_all, remove_file};
 use std::io::{Read, Write};
 use std::path::PathBuf;
 
-use crate::Result;
 use log::info;
 use std::str;
 
@@ -11,7 +10,7 @@ pub struct StatefulTokens {
 }
 
 impl StatefulTokens {
-    pub fn new(token_dir: impl Into<PathBuf>) -> Result<Self> {
+    pub fn new(token_dir: impl Into<PathBuf>) -> anyhow::Result<Self> {
         let token_dir = token_dir.into();
         create_dir_all(&token_dir)?;
 
@@ -21,7 +20,7 @@ impl StatefulTokens {
         Ok(StatefulTokens { token_dir })
     }
 
-    pub fn new_token(&self, token_type: &str, payload: &[u8]) -> Result<String> {
+    pub fn new_token(&self, token_type: &str, payload: &[u8]) -> anyhow::Result<String> {
         use rand::distributions::Alphanumeric;
         use rand::{Rng, thread_rng};
 
@@ -38,7 +37,7 @@ impl StatefulTokens {
         Ok(name)
     }
 
-    pub fn pop_token(&self, token_type: &str, token: &str) -> Result<String> {
+    pub fn pop_token(&self, token_type: &str, token: &str) -> anyhow::Result<String> {
         let path = self.token_dir.join(token_type).join(token);
         let buf = {
             let mut fd = File::open(&path)?;

@@ -9,7 +9,7 @@ use sequoia_openpgp::{
 
 use chrono::prelude::Utc;
 
-use anyhow::{Result, anyhow};
+use anyhow::anyhow;
 use log::{error, info};
 
 pub mod types;
@@ -50,7 +50,7 @@ impl Query {
 impl FromStr for Query {
     type Err = anyhow::Error;
 
-    fn from_str(term: &str) -> Result<Self> {
+    fn from_str(term: &str) -> anyhow::Result<Self> {
         use self::Query::*;
 
         let looks_like_short_key_id =
@@ -115,23 +115,23 @@ pub enum RegenerateResult {
 pub trait DatabaseTransaction<'a> {
     type TempCert;
 
-    fn commit(self) -> Result<()>;
+    fn commit(self) -> anyhow::Result<()>;
 
-    fn link_email(&self, email: &Email, fpr: &Fingerprint) -> Result<()>;
-    fn unlink_email(&self, email: &Email, fpr: &Fingerprint) -> Result<()>;
+    fn link_email(&self, email: &Email, fpr: &Fingerprint) -> anyhow::Result<()>;
+    fn unlink_email(&self, email: &Email, fpr: &Fingerprint) -> anyhow::Result<()>;
 
-    fn link_fpr(&self, from: &Fingerprint, to: &Fingerprint) -> Result<()>;
-    fn unlink_fpr(&self, from: &Fingerprint, to: &Fingerprint) -> Result<()>;
+    fn link_fpr(&self, from: &Fingerprint, to: &Fingerprint) -> anyhow::Result<()>;
+    fn unlink_fpr(&self, from: &Fingerprint, to: &Fingerprint) -> anyhow::Result<()>;
 
-    fn write_to_temp(&self, content: &[u8]) -> Result<Self::TempCert>;
-    fn move_tmp_to_full(&self, content: Self::TempCert, fpr: &Fingerprint) -> Result<()>;
-    fn move_tmp_to_published(&self, content: Self::TempCert, fpr: &Fingerprint) -> Result<()>;
+    fn write_to_temp(&self, content: &[u8]) -> anyhow::Result<Self::TempCert>;
+    fn move_tmp_to_full(&self, content: Self::TempCert, fpr: &Fingerprint) -> anyhow::Result<()>;
+    fn move_tmp_to_published(&self, content: Self::TempCert, fpr: &Fingerprint) -> anyhow::Result<()>;
     fn move_tmp_to_published_wkd(
         &self,
         content: Option<Self::TempCert>,
         fpr: &Fingerprint,
-    ) -> Result<()>;
-    fn write_to_quarantine(&self, fpr: &Fingerprint, content: &[u8]) -> Result<()>;
+    ) -> anyhow::Result<()>;
+    fn write_to_quarantine(&self, fpr: &Fingerprint, content: &[u8]) -> anyhow::Result<()>;
 }
 
 pub trait Database<'a>: Sync + Send {
@@ -141,7 +141,7 @@ pub trait Database<'a>: Sync + Send {
     ///
     /// All basic write operations are atomic so we don't need to lock
     /// read operations to ensure that we return something sane.
-    fn transaction(&'a self) -> Result<Self::Transaction>;
+    fn transaction(&'a self) -> anyhow::Result<Self::Transaction>;
 
     /// Queries the database using Fingerprint, KeyID, or
     /// email-address, returning the primary fingerprint.
@@ -156,20 +156,20 @@ pub trait Database<'a>: Sync + Send {
     fn by_fpr_full(&self, fpr: &Fingerprint) -> Option<String>;
     fn by_primary_fpr(&self, fpr: &Fingerprint) -> Option<String>;
 
-    fn get_last_log_entry(&self) -> Result<Fingerprint>;
+    fn get_last_log_entry(&self) -> anyhow::Result<Fingerprint>;
 
-    fn write_log_append(&self, filename: &str, fpr_primary: &Fingerprint) -> Result<()>;
+    fn write_log_append(&self, filename: &str, fpr_primary: &Fingerprint) -> anyhow::Result<()>;
 
     fn check_link_fpr(
         &self,
         fpr: &Fingerprint,
         target: &Fingerprint,
-    ) -> Result<Option<Fingerprint>>;
-    fn check_consistency(&self) -> Result<()>;
+    ) -> anyhow::Result<Option<Fingerprint>>;
+    fn check_consistency(&self) -> anyhow::Result<()>;
 
     /// Queries the database using Fingerprint, KeyID, or
     /// email-address.
-    fn lookup(&self, term: &Query) -> Result<Option<Cert>> {
+    fn lookup(&self, term: &Query) -> anyhow::Result<Option<Cert>> {
         use self::Query::*;
         let armored = match term {
             ByFingerprint(fp) => self.by_fpr(fp),
@@ -196,7 +196,7 @@ pub trait Database<'a>: Sync + Send {
     ///    - abort if any problems come up!
     /// 5. Move full and published temporary Cert to their location
     /// 6. Update all symlinks
-    fn merge(&'a self, new_tpk: Cert) -> Result<ImportResult> {
+    fn merge(&'a self, new_tpk: Cert) -> anyhow::Result<ImportResult> {
         let fpr_primary = Fingerprint::try_from(new_tpk.primary_key().fingerprint())?;
 
         let tx = self.transaction()?;
@@ -305,7 +305,7 @@ pub trait Database<'a>: Sync + Send {
             .map(|fpr| self.check_link_fpr(fpr, &fpr_primary))
             .collect::<Vec<_>>()
             .into_iter()
-            .collect::<Result<Vec<_>>>();
+            .collect::<anyhow::Result<Vec<_>>>();
 
         if fpr_checks.is_err() {
             tx.write_to_quarantine(&fpr_primary, &tpk_to_string(&full_tpk_new)?)?;
@@ -378,7 +378,7 @@ pub trait Database<'a>: Sync + Send {
         &self,
         fpr_primary: &Fingerprint,
         known_addresses: &[Email],
-    ) -> Result<TpkStatus> {
+    ) -> anyhow::Result<TpkStatus> {
         let tpk_full = self
             .by_fpr_full(fpr_primary)
             .ok_or_else(|| anyhow!("Key not in database!"))
@@ -447,7 +447,7 @@ pub trait Database<'a>: Sync + Send {
     ///    - abort if any problems come up!
     /// 5. Move full and published temporary Cert to their location
     /// 6. Update all symlinks
-    fn set_email_published(&'a self, fpr_primary: &Fingerprint, email_new: &Email) -> Result<()> {
+    fn set_email_published(&'a self, fpr_primary: &Fingerprint, email_new: &Email) -> anyhow::Result<()> {
         let tx = self.transaction()?;
 
         self.unlink_email_if_other(&tx, fpr_primary, email_new)?;
@@ -515,7 +515,7 @@ pub trait Database<'a>: Sync + Send {
         tx: &Self::Transaction,
         fpr_primary: &Fingerprint,
         unlink_email: &Email,
-    ) -> Result<()> {
+    ) -> anyhow::Result<()> {
         let current_link_fpr =
             self.lookup_primary_fingerprint(&Query::ByEmail(unlink_email.clone()));
         if let Some(current_fpr) = current_link_fpr {
@@ -548,7 +548,7 @@ pub trait Database<'a>: Sync + Send {
         tx: &Self::Transaction,
         fpr_primary: &Fingerprint,
         email_remove: impl Fn(&UserID) -> bool,
-    ) -> Result<()> {
+    ) -> anyhow::Result<()> {
         let published_tpk_old = self
             .by_fpr(fpr_primary)
             .ok_or_else(|| anyhow!("Key not in database!"))
@@ -594,7 +594,7 @@ pub trait Database<'a>: Sync + Send {
         &'a self,
         fpr_primary: &Fingerprint,
         email_remove: &Email,
-    ) -> Result<()> {
+    ) -> anyhow::Result<()> {
         let tx = self.transaction().unwrap();
         self.set_email_unpublished_filter(&tx, fpr_primary, |uid| {
             Email::try_from(uid)
@@ -605,14 +605,14 @@ pub trait Database<'a>: Sync + Send {
         Ok(())
     }
 
-    fn set_email_unpublished_all(&'a self, fpr_primary: &Fingerprint) -> Result<()> {
+    fn set_email_unpublished_all(&'a self, fpr_primary: &Fingerprint) -> anyhow::Result<()> {
         let tx = self.transaction().unwrap();
         self.set_email_unpublished_filter(&tx, fpr_primary, |_| false)?;
         tx.commit()?;
         Ok(())
     }
 
-    fn regenerate_links(&'a self, fpr_primary: &Fingerprint) -> Result<RegenerateResult> {
+    fn regenerate_links(&'a self, fpr_primary: &Fingerprint) -> anyhow::Result<RegenerateResult> {
         let tx = self.transaction().unwrap();
 
         let tpk = self
@@ -634,7 +634,7 @@ pub trait Database<'a>: Sync + Send {
             .map(|fpr| self.check_link_fpr(&fpr, fpr_primary))
             .collect::<Vec<_>>()
             .into_iter()
-            .collect::<Result<Vec<_>>>()?;
+            .collect::<anyhow::Result<Vec<_>>>()?;
 
         let fpr_not_linked = fpr_checks.into_iter().flatten();
 
@@ -665,7 +665,7 @@ pub trait Database<'a>: Sync + Send {
         tx: &Self::Transaction,
         fpr_primary: &Fingerprint,
         published_tpk: &Cert,
-    ) -> Result<()> {
+    ) -> anyhow::Result<()> {
         let published_wkd_tpk_tmp = if published_tpk.userids().next().is_some() {
             Some(tx.write_to_temp(&published_tpk.export_to_vec()?)?)
         } else {

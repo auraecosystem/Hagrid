@@ -13,7 +13,6 @@ use pathdiff::diff_paths;
 use std::time::SystemTime;
 use url::form_urlencoded;
 
-use crate::Result;
 use crate::sync::FlockMutexGuard;
 use crate::types::{Email, Fingerprint, KeyID};
 use crate::{Database, Query};
@@ -50,14 +49,14 @@ pub struct Filesystem {
 ///
 /// Use this on paths returned by .path_to_* before creating the
 /// object.
-fn ensure_parent(path: &Path) -> Result<&Path> {
+fn ensure_parent(path: &Path) -> anyhow::Result<&Path> {
     let parent = path.parent().unwrap();
     create_dir_all(parent)?;
     Ok(path)
 }
 
 impl Filesystem {
-    pub fn new_from_base(base_dir: impl Into<PathBuf>) -> Result<Self> {
+    pub fn new_from_base(base_dir: impl Into<PathBuf>) -> anyhow::Result<Self> {
         let base_dir: PathBuf = base_dir.into();
 
         let keys_dir = base_dir.join("keys");
@@ -70,7 +69,7 @@ impl Filesystem {
         keys_internal_dir: impl Into<PathBuf>,
         keys_external_dir: impl Into<PathBuf>,
         tmp_dir: impl Into<PathBuf>,
-    ) -> Result<Self> {
+    ) -> anyhow::Result<Self> {
         Self::new_internal(keys_internal_dir, keys_external_dir, tmp_dir, false)
     }
 
@@ -79,7 +78,7 @@ impl Filesystem {
         keys_external_dir: impl Into<PathBuf>,
         tmp_dir: impl Into<PathBuf>,
         dry_run: bool,
-    ) -> Result<Self> {
+    ) -> anyhow::Result<Self> {
         let tmp_dir = tmp_dir.into();
         create_dir_all(&tmp_dir)?;
 
@@ -266,7 +265,7 @@ impl Filesystem {
         }
     }
 
-    fn open_logfile(&self, file_name: &str) -> Result<File> {
+    fn open_logfile(&self, file_name: &str) -> anyhow::Result<File> {
         let file_path = self.keys_dir_log.join(file_name);
         Ok(OpenOptions::new()
             .create(true)
@@ -278,8 +277,8 @@ impl Filesystem {
         &self,
         checks_dir: &Path,
         tpks: &mut HashMap<Fingerprint, Cert>,
-        check: impl Fn(&Path, &Cert, &Fingerprint) -> Result<()>,
-    ) -> Result<()> {
+        check: impl Fn(&Path, &Cert, &Fingerprint) -> anyhow::Result<()>,
+    ) -> anyhow::Result<()> {
         use std::fs;
         use walkdir::WalkDir;
 
@@ -317,7 +316,7 @@ impl Filesystem {
 
 // Like `symlink`, but instead of failing if `symlink_name` already
 // exists, atomically update `symlink_name` to have `symlink_content`.
-fn symlink(symlink_content: &Path, symlink_name: &Path) -> Result<()> {
+fn symlink(symlink_content: &Path, symlink_name: &Path) -> anyhow::Result<()> {
     use std::os::unix::fs::symlink;
 
     let symlink_dir = ensure_parent(symlink_name)?.parent().unwrap();
@@ -332,7 +331,7 @@ fn symlink(symlink_content: &Path, symlink_name: &Path) -> Result<()> {
     Ok(())
 }
 
-fn symlink_unlink_with_check(link: &Path, expected: &Path) -> Result<()> {
+fn symlink_unlink_with_check(link: &Path, expected: &Path) -> anyhow::Result<()> {
     if let Ok(target) = read_link(link) {
         if target == expected {
             remove_file(link)?;
@@ -348,7 +347,7 @@ pub struct FilesystemTransaction<'a> {
 }
 
 impl FilesystemTransaction<'_> {
-    fn link_email_vks(&self, email: &Email, fpr: &Fingerprint) -> Result<()> {
+    fn link_email_vks(&self, email: &Email, fpr: &Fingerprint) -> anyhow::Result<()> {
         let path = self.db.fingerprint_to_path_published(fpr);
         let link = self.db.link_by_email(email);
         let target = diff_paths(&path, link.parent().unwrap()).unwrap();
@@ -360,7 +359,7 @@ impl FilesystemTransaction<'_> {
         symlink(&target, ensure_parent(&link)?)
     }
 
-    fn link_email_wkd(&self, email: &Email, fpr: &Fingerprint) -> Result<()> {
+    fn link_email_wkd(&self, email: &Email, fpr: &Fingerprint) -> anyhow::Result<()> {
         let path = self.db.fingerprint_to_path_published_wkd(fpr);
         let link = self.db.link_wkd_by_email(email);
         let target = diff_paths(&path, link.parent().unwrap()).unwrap();
@@ -372,7 +371,7 @@ impl FilesystemTransaction<'_> {
         symlink(&target, ensure_parent(&link)?)
     }
 
-    fn unlink_email_vks(&self, email: &Email, fpr: &Fingerprint) -> Result<()> {
+    fn unlink_email_vks(&self, email: &Email, fpr: &Fingerprint) -> anyhow::Result<()> {
         let link = self.db.link_by_email(email);
 
         let expected = diff_paths(
@@ -384,7 +383,7 @@ impl FilesystemTransaction<'_> {
         symlink_unlink_with_check(&link, &expected)
     }
 
-    fn unlink_email_wkd(&self, email: &Email, fpr: &Fingerprint) -> Result<()> {
+    fn unlink_email_wkd(&self, email: &Email, fpr: &Fingerprint) -> anyhow::Result<()> {
         let link = self.db.link_wkd_by_email(email);
 
         let expected = diff_paths(
@@ -400,11 +399,11 @@ impl FilesystemTransaction<'_> {
 impl<'a> DatabaseTransaction<'a> for FilesystemTransaction<'a> {
     type TempCert = NamedTempFile;
 
-    fn commit(self) -> Result<()> {
+    fn commit(self) -> anyhow::Result<()> {
         Ok(())
     }
 
-    fn write_to_temp(&self, content: &[u8]) -> Result<Self::TempCert> {
+    fn write_to_temp(&self, content: &[u8]) -> anyhow::Result<Self::TempCert> {
         let mut tempfile = tempfile::Builder::new()
             .prefix("key")
             .rand_bytes(16)
@@ -413,7 +412,7 @@ impl<'a> DatabaseTransaction<'a> for FilesystemTransaction<'a> {
         Ok(tempfile)
     }
 
-    fn move_tmp_to_full(&self, file: Self::TempCert, fpr: &Fingerprint) -> Result<()> {
+    fn move_tmp_to_full(&self, file: Self::TempCert, fpr: &Fingerprint) -> anyhow::Result<()> {
         if self.db.dry_run {
             return Ok(());
         }
@@ -423,7 +422,7 @@ impl<'a> DatabaseTransaction<'a> for FilesystemTransaction<'a> {
         Ok(())
     }
 
-    fn move_tmp_to_published(&self, file: Self::TempCert, fpr: &Fingerprint) -> Result<()> {
+    fn move_tmp_to_published(&self, file: Self::TempCert, fpr: &Fingerprint) -> anyhow::Result<()> {
         if self.db.dry_run {
             return Ok(());
         }
@@ -437,7 +436,7 @@ impl<'a> DatabaseTransaction<'a> for FilesystemTransaction<'a> {
         &self,
         file: Option<Self::TempCert>,
         fpr: &Fingerprint,
-    ) -> Result<()> {
+    ) -> anyhow::Result<()> {
         if self.db.dry_run {
             return Ok(());
         }
@@ -452,7 +451,7 @@ impl<'a> DatabaseTransaction<'a> for FilesystemTransaction<'a> {
         Ok(())
     }
 
-    fn write_to_quarantine(&self, fpr: &Fingerprint, content: &[u8]) -> Result<()> {
+    fn write_to_quarantine(&self, fpr: &Fingerprint, content: &[u8]) -> anyhow::Result<()> {
         let mut tempfile = tempfile::Builder::new()
             .prefix("key")
             .rand_bytes(16)
@@ -465,7 +464,7 @@ impl<'a> DatabaseTransaction<'a> for FilesystemTransaction<'a> {
         Ok(())
     }
 
-    fn link_email(&self, email: &Email, fpr: &Fingerprint) -> Result<()> {
+    fn link_email(&self, email: &Email, fpr: &Fingerprint) -> anyhow::Result<()> {
         if self.db.dry_run {
             return Ok(());
         }
@@ -476,13 +475,13 @@ impl<'a> DatabaseTransaction<'a> for FilesystemTransaction<'a> {
         Ok(())
     }
 
-    fn unlink_email(&self, email: &Email, fpr: &Fingerprint) -> Result<()> {
+    fn unlink_email(&self, email: &Email, fpr: &Fingerprint) -> anyhow::Result<()> {
         self.unlink_email_vks(email, fpr)?;
         self.unlink_email_wkd(email, fpr)?;
         Ok(())
     }
 
-    fn link_fpr(&self, from: &Fingerprint, primary_fpr: &Fingerprint) -> Result<()> {
+    fn link_fpr(&self, from: &Fingerprint, primary_fpr: &Fingerprint) -> anyhow::Result<()> {
         if self.db.dry_run {
             return Ok(());
         }
@@ -499,7 +498,7 @@ impl<'a> DatabaseTransaction<'a> for FilesystemTransaction<'a> {
         symlink(&target, ensure_parent(&link_keyid)?)
     }
 
-    fn unlink_fpr(&self, from: &Fingerprint, primary_fpr: &Fingerprint) -> Result<()> {
+    fn unlink_fpr(&self, from: &Fingerprint, primary_fpr: &Fingerprint) -> anyhow::Result<()> {
         let link_fpr = self.db.link_by_fingerprint(from);
         let link_keyid = self.db.link_by_keyid(&from.into());
         let expected = diff_paths(
@@ -526,7 +525,7 @@ impl<'a> DatabaseTransaction<'a> for FilesystemTransaction<'a> {
 impl<'a> Database<'a> for Filesystem {
     type Transaction = FilesystemTransaction<'a>;
 
-    fn transaction(&'a self) -> Result<FilesystemTransaction<'a>> {
+    fn transaction(&'a self) -> anyhow::Result<FilesystemTransaction<'a>> {
         let flock = FlockMutexGuard::lock(&self.keys_internal_dir)?;
         Ok(FilesystemTransaction {
             db: self,
@@ -534,7 +533,7 @@ impl<'a> Database<'a> for Filesystem {
         })
     }
 
-    fn write_log_append(&self, filename: &str, fpr_primary: &Fingerprint) -> Result<()> {
+    fn write_log_append(&self, filename: &str, fpr_primary: &Fingerprint) -> anyhow::Result<()> {
         let timestamp = SystemTime::now()
             .duration_since(SystemTime::UNIX_EPOCH)
             .unwrap()
@@ -602,7 +601,7 @@ impl<'a> Database<'a> for Filesystem {
         self.read_from_path(&path, false)
     }
 
-    fn get_last_log_entry(&self) -> Result<Fingerprint> {
+    fn get_last_log_entry(&self) -> anyhow::Result<Fingerprint> {
         use std::fs;
         use std::str::FromStr;
 
@@ -622,7 +621,7 @@ impl<'a> Database<'a> for Filesystem {
         &self,
         fpr: &Fingerprint,
         fpr_target: &Fingerprint,
-    ) -> Result<Option<Fingerprint>> {
+    ) -> anyhow::Result<Option<Fingerprint>> {
         let link_keyid = self.link_by_keyid(&fpr.into());
         let link_fpr = self.link_by_fingerprint(fpr);
 
@@ -659,7 +658,7 @@ impl<'a> Database<'a> for Filesystem {
     ///
     /// Note that this operation may take a long time, and is
     /// generally only useful for testing.
-    fn check_consistency(&self) -> Result<()> {
+    fn check_consistency(&self) -> anyhow::Result<()> {
         // A cache of all Certs, for quick lookups.
         let mut tpks = HashMap::new();
 
@@ -1041,7 +1040,7 @@ mod tests {
     }
 
     #[test]
-    fn attested_key_signatures() -> Result<()> {
+    fn attested_key_signatures() -> anyhow::Result<()> {
         let (_tmp_dir, mut db) = open_db();
         test::attested_key_signatures(&mut db)?;
         db.check_consistency()?;
@@ -1049,7 +1048,7 @@ mod tests {
     }
 
     #[test]
-    fn nonexportable_sigs() -> Result<()> {
+    fn nonexportable_sigs() -> anyhow::Result<()> {
         let (_tmp_dir, mut db) = open_db();
         test::nonexportable_sigs(&mut db)?;
         db.check_consistency()?;

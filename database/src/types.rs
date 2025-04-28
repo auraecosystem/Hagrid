@@ -3,7 +3,6 @@ use std::fmt;
 use std::result;
 use std::str::FromStr;
 
-use crate::Result;
 use anyhow::{Error, anyhow};
 use hex::ToHex;
 use r2d2_sqlite::rusqlite::types::FromSql;
@@ -51,7 +50,7 @@ impl ToSql for Email {
 impl TryFrom<&UserID> for Email {
     type Error = Error;
 
-    fn try_from(uid: &UserID) -> Result<Self> {
+    fn try_from(uid: &UserID) -> anyhow::Result<Self> {
         if let Some(address) = uid.email2()? {
             let mut iter = address.split('@');
             let localpart = iter.next().expect("Invalid email address");
@@ -94,7 +93,7 @@ impl fmt::Display for Email {
 impl FromStr for Email {
     type Err = Error;
 
-    fn from_str(s: &str) -> Result<Email> {
+    fn from_str(s: &str) -> anyhow::Result<Email> {
         Email::try_from(&UserID::from(s))
     }
 }
@@ -121,7 +120,7 @@ impl ToSql for Fingerprint {
 impl TryFrom<sequoia_openpgp::Fingerprint> for Fingerprint {
     type Error = Error;
 
-    fn try_from(fpr: sequoia_openpgp::Fingerprint) -> Result<Self> {
+    fn try_from(fpr: sequoia_openpgp::Fingerprint) -> anyhow::Result<Self> {
         match fpr {
             sequoia_openpgp::Fingerprint::V4(a) => Ok(Fingerprint(a)),
             sequoia_openpgp::Fingerprint::Invalid(_) => Err(anyhow!("invalid fingerprint")),
@@ -137,7 +136,7 @@ impl fmt::Display for Fingerprint {
 }
 
 impl Serialize for Fingerprint {
-    fn serialize<S>(&self, serializer: S) -> result::Result<S::Ok, S::Error>
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
     {
@@ -146,7 +145,7 @@ impl Serialize for Fingerprint {
 }
 
 impl<'de> Deserialize<'de> for Fingerprint {
-    fn deserialize<D>(deserializer: D) -> result::Result<Self, D::Error>
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
         D: Deserializer<'de>,
     {
@@ -160,7 +159,7 @@ impl<'de> Deserialize<'de> for Fingerprint {
 impl FromStr for Fingerprint {
     type Err = Error;
 
-    fn from_str(s: &str) -> Result<Fingerprint> {
+    fn from_str(s: &str) -> anyhow::Result<Fingerprint> {
         match sequoia_openpgp::Fingerprint::from_hex(s)? {
             sequoia_openpgp::Fingerprint::V4(a) => Ok(Fingerprint(a)),
             sequoia_openpgp::Fingerprint::Invalid(_) => {
@@ -193,7 +192,7 @@ impl ToSql for KeyID {
 impl TryFrom<sequoia_openpgp::Fingerprint> for KeyID {
     type Error = Error;
 
-    fn try_from(fpr: sequoia_openpgp::Fingerprint) -> Result<Self> {
+    fn try_from(fpr: sequoia_openpgp::Fingerprint) -> anyhow::Result<Self> {
         match fpr {
             sequoia_openpgp::Fingerprint::V4(a) => Ok(Fingerprint(a).into()),
             sequoia_openpgp::Fingerprint::Invalid(_) => Err(anyhow!("invalid fingerprint")),
@@ -229,7 +228,7 @@ impl fmt::Display for KeyID {
 impl FromStr for KeyID {
     type Err = Error;
 
-    fn from_str(s: &str) -> Result<KeyID> {
+    fn from_str(s: &str) -> anyhow::Result<KeyID> {
         match sequoia_openpgp::KeyID::from_hex(s)? {
             sequoia_openpgp::KeyID::V4(a) => Ok(KeyID(a)),
             sequoia_openpgp::KeyID::Invalid(_) => {

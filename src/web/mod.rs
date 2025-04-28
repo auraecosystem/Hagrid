@@ -26,7 +26,6 @@ use crate::rate_limiter::RateLimiter;
 use crate::template_helpers::TemplateOverrides;
 use crate::tokens;
 
-use crate::Result;
 use hagrid_database::{Database, KeyDatabase, Query, StatefulTokens, types::Fingerprint};
 
 use std::convert::TryInto;
@@ -49,7 +48,7 @@ impl<'r> Responder<'r, 'static> for HagridTemplate {
     fn respond_to(
         self,
         req: &'r rocket::Request,
-    ) -> std::result::Result<Response<'static>, Status> {
+    ) -> Result<Response<'static>, Status> {
         let HagridTemplate(tmpl, ctx, i18n, origin) = self;
 
         let template_overrides: &TemplateOverrides = req
@@ -384,7 +383,7 @@ fn errors(
     origin: RequestOrigin,
     code: u16,
     template: String,
-) -> std::result::Result<Custom<Template>, &'static str> {
+) -> Result<Custom<Template>, &'static str> {
     if !template
         .chars()
         .all(|x| x == '-' || char::is_ascii_alphabetic(&x))
@@ -399,7 +398,7 @@ fn errors(
     Ok(Custom(status_code, response_body))
 }
 
-pub fn serve() -> Result<rocket::Rocket<rocket::Build>> {
+pub fn serve() -> anyhow::Result<rocket::Rocket<rocket::Build>> {
     rocket_factory(rocket::build())
 }
 
@@ -413,7 +412,7 @@ pub fn get_i18n() -> Vec<(&'static str, gettext::Catalog)> {
 
 fn rocket_factory(
     mut rocket: rocket::Rocket<rocket::Build>,
-) -> Result<rocket::Rocket<rocket::Build>> {
+) -> anyhow::Result<rocket::Rocket<rocket::Build>> {
     let routes = routes![
         // infra
         root,
@@ -517,14 +516,14 @@ fn configure_prometheus(config: &Figment) -> Option<PrometheusMetrics> {
     Some(prometheus)
 }
 
-fn configure_db_service(config: &Figment) -> Result<KeyDatabase> {
+fn configure_db_service(config: &Figment) -> anyhow::Result<KeyDatabase> {
     let keys_internal_dir: PathBuf = config.extract_inner("keys_internal_dir")?;
 
     let sqlite_db = KeyDatabase::new_file(keys_internal_dir)?;
     Ok(sqlite_db)
 }
 
-fn configure_hagrid_state(config: &Figment) -> Result<HagridState> {
+fn configure_hagrid_state(config: &Figment) -> anyhow::Result<HagridState> {
     let assets_dir: PathBuf = config.extract_inner("assets_dir")?;
 
     // State
@@ -539,18 +538,18 @@ fn configure_hagrid_state(config: &Figment) -> Result<HagridState> {
     })
 }
 
-fn configure_stateful_token_service(config: &Figment) -> Result<StatefulTokens> {
+fn configure_stateful_token_service(config: &Figment) -> anyhow::Result<StatefulTokens> {
     let token_dir: PathBuf = config.extract_inner("token_dir")?;
     StatefulTokens::new(token_dir)
 }
 
-fn configure_stateless_token_service(config: &Figment) -> Result<tokens::Service> {
+fn configure_stateless_token_service(config: &Figment) -> anyhow::Result<tokens::Service> {
     let secret: String = config.extract_inner("token_secret")?;
     let validity: u64 = config.extract_inner("token_validity")?;
     Ok(tokens::Service::init(&secret, validity))
 }
 
-fn configure_mail_service(config: &Figment) -> Result<mail::Service> {
+fn configure_mail_service(config: &Figment) -> anyhow::Result<mail::Service> {
     // Mail service
     let email_template_dir: PathBuf = config.extract_inner("email_template_dir")?;
 
@@ -569,18 +568,18 @@ fn configure_mail_service(config: &Figment) -> Result<mail::Service> {
     }
 }
 
-fn configure_rate_limiter(config: &Figment) -> Result<RateLimiter> {
+fn configure_rate_limiter(config: &Figment) -> anyhow::Result<RateLimiter> {
     let timeout_secs: i32 = config.extract_inner("mail_rate_limit").unwrap_or(60);
     let timeout_secs = timeout_secs.try_into()?;
     Ok(RateLimiter::new(timeout_secs))
 }
 
-fn configure_localized_template_list(config: &Figment) -> Result<TemplateOverrides> {
+fn configure_localized_template_list(config: &Figment) -> anyhow::Result<TemplateOverrides> {
     let template_dir: PathBuf = config.extract_inner("template_dir")?;
     TemplateOverrides::load(&template_dir, "localized")
 }
 
-fn configure_maintenance_mode(config: &Figment) -> Result<MaintenanceMode> {
+fn configure_maintenance_mode(config: &Figment) -> anyhow::Result<MaintenanceMode> {
     let maintenance_file: PathBuf = config
         .extract_inner("maintenance_file")
         .unwrap_or_else(|_| PathBuf::from("maintenance"));
@@ -630,7 +629,7 @@ pub mod tests {
     /// Note that you need to keep the returned TempDir alive for the
     /// duration of your test.  To debug the test, mem::forget it to
     /// prevent cleanup.
-    pub fn configuration() -> Result<(TempDir, rocket::figment::Figment)> {
+    pub fn configuration() -> anyhow::Result<(TempDir, rocket::figment::Figment)> {
         let root = tempdir()?;
         let filemail = root.path().join("filemail");
         ::std::fs::create_dir_all(&filemail)?;
@@ -693,7 +692,7 @@ pub mod tests {
         Ok((root, config))
     }
 
-    pub fn client() -> Result<(TempDir, Client)> {
+    pub fn client() -> anyhow::Result<(TempDir, Client)> {
         let (tmpdir, config) = configuration()?;
         let rocket = rocket_factory(rocket::custom(config))?;
         Ok((tmpdir, Client::untracked(rocket)?))
