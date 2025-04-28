@@ -199,10 +199,8 @@ pub fn vks_manage_unpublish(
     token_service: &rocket::State<tokens::Service>,
     request: Form<forms::ManageDelete>,
 ) -> MyResponse {
-    match vks_manage_unpublish_or_fail(origin, db, token_service, i18n, request) {
-        Ok(response) => response,
-        Err(e) => MyResponse::ise(e),
-    }
+    vks_manage_unpublish_or_fail(origin, db, token_service, i18n, request)
+        .unwrap_or_else(MyResponse::ise)
 }
 
 pub fn vks_manage_unpublish_or_fail(
