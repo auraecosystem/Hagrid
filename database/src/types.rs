@@ -1,6 +1,5 @@
 use std::convert::TryFrom;
 use std::fmt;
-use std::result;
 use std::str::FromStr;
 
 use anyhow::{Error, anyhow};
