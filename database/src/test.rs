@@ -14,7 +14,6 @@
 // confirm again
 // fetch by uid & fpr
 
-use anyhow::Result;
 use std::convert::{TryFrom, TryInto};
 use std::str::FromStr;
 
@@ -1351,7 +1350,7 @@ pub fn test_no_selfsig<'a>(db: &'a mut impl Database<'a>) {
 }
 
 /// Makes sure that attested key signatures are correctly handled.
-pub fn attested_key_signatures<'a>(db: &'a mut impl Database<'a>) -> Result<()> {
+pub fn attested_key_signatures<'a>(db: &'a mut impl Database<'a>) -> anyhow::Result<()> {
     use sequoia_openpgp::types::*;
     use std::time::{Duration, SystemTime};
     let t0 = SystemTime::now() - Duration::new(5 * 60, 0);
@@ -1523,7 +1522,7 @@ fn cert_without_uid(cert: Cert, removed_uid: &UserID) -> Cert {
     Cert::from_packets(packets).unwrap()
 }
 
-pub fn nonexportable_sigs<'a>(db: &'a mut impl Database<'a>) -> Result<()> {
+pub fn nonexportable_sigs<'a>(db: &'a mut impl Database<'a>) -> anyhow::Result<()> {
     let str_uid1 = "Test A <test_a@example.org>";
     let str_uid2 = "Test B <test_b@example.org>";
 

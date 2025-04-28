@@ -3,8 +3,6 @@
 use std::convert::TryInto;
 use std::path::PathBuf;
 
-use anyhow::Result;
-
 use structopt::StructOpt;
 
 use hagrid_database::{Database, KeyDatabase, Query, types::Fingerprint};
@@ -45,13 +43,18 @@ fn main() {
     }
 }
 
-fn real_main() -> Result<()> {
+fn real_main() -> anyhow::Result<()> {
     let opt = Opt::from_args();
     let db = KeyDatabase::new_file(opt.base.canonicalize()?)?;
     delete(&db, &opt.query.parse()?, opt.all_bindings, opt.all)
 }
 
-fn delete(db: &KeyDatabase, query: &Query, all_bindings: bool, mut all: bool) -> Result<()> {
+fn delete(
+    db: &KeyDatabase,
+    query: &Query,
+    all_bindings: bool,
+    mut all: bool,
+) -> anyhow::Result<()> {
     match query {
         Query::ByFingerprint(_) | Query::ByKeyID(_) => {
             eprintln!(

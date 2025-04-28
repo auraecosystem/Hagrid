@@ -1,13 +1,11 @@
 use std::{fs::File, io::Write, path::Path};
 
-use anyhow::Result;
-
 use indicatif::{ProgressBar, ProgressStyle};
 use sequoia_openpgp::{cert::CertBuilder, serialize::Serialize};
 
 use crate::util;
 
-pub fn do_generate(count: u64, output_path: &Path, fprs_path: Option<&Path>) -> Result<()> {
+pub fn do_generate(count: u64, output_path: &Path, fprs_path: Option<&Path>) -> anyhow::Result<()> {
     let progress_bar = ProgressBar::new(count);
     progress_bar.set_style(
         ProgressStyle::default_bar()

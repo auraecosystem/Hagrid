@@ -1,14 +1,12 @@
 use std::path::PathBuf;
 
-use anyhow::Result;
-
 use clap::{App, Arg, SubCommand};
 
 mod generate;
 mod genreqs;
 mod util;
 
-fn main() -> Result<()> {
+fn main() -> anyhow::Result<()> {
     let matches = App::new("Hagrid Tester")
         .version("0.1")
         .about("Control hagrid database externally")

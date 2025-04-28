@@ -1,13 +1,12 @@
 use std::io::Write;
 use std::{fs::File, io, io::BufRead, path::Path};
 
-use anyhow::Result;
 use rand::seq::SliceRandom;
 use rand::{Rng, thread_rng};
 
 use crate::util;
 
-pub fn do_genreqs(host: &str, fprs_path: &Path) -> Result<()> {
+pub fn do_genreqs(host: &str, fprs_path: &Path) -> anyhow::Result<()> {
     let file = File::open(fprs_path)?;
     let fingerprints: Vec<String> = io::BufReader::new(file)
         .lines()
