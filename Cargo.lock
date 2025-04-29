@@ -977,7 +977,6 @@ dependencies = [
  "glob",
  "hagrid-database",
  "hyperx",
- "lazy_static",
  "lettre",
  "multipart",
  "num_cpus",
