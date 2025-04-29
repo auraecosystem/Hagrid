@@ -1,29 +1,36 @@
-use lazy_static::lazy_static;
 use rocket_prometheus::prometheus;
+use std::sync::LazyLock;
 
 use crate::anonymize_utils;
 
 use hagrid_database::types::Email;
 
-lazy_static! {
-    static ref KEY_UPLOAD: LabelCounter =
-        LabelCounter::new("hagrid_key_upload", "Uploaded keys", &["result"]);
-    static ref MAIL_SENT: LabelCounter = LabelCounter::new(
+static KEY_UPLOAD: LazyLock<LabelCounter> =
+    LazyLock::new(|| LabelCounter::new("hagrid_key_upload", "Uploaded keys", &["result"]));
+
+static MAIL_SENT: LazyLock<LabelCounter> = LazyLock::new(|| {
+    LabelCounter::new(
         "hagrid_mail_sent",
         "Sent verification mails",
-        &["type", "domain"]
-    );
-    static ref KEY_ADDRESS_PUBLISHED: LabelCounter = LabelCounter::new(
+        &["type", "domain"],
+    )
+});
+
+static KEY_ADDRESS_PUBLISHED: LazyLock<LabelCounter> = LazyLock::new(|| {
+    LabelCounter::new(
         "hagrid_key_address_published",
         "Verified email addresses",
-        &["domain"]
-    );
-    static ref KEY_ADDRESS_UNPUBLISHED: LabelCounter = LabelCounter::new(
+        &["domain"],
+    )
+});
+
+static KEY_ADDRESS_UNPUBLISHED: LazyLock<LabelCounter> = LazyLock::new(|| {
+    LabelCounter::new(
         "hagrid_key_address_unpublished",
         "Unpublished email addresses",
-        &["domain"]
-    );
-}
+        &["domain"],
+    )
+});
 
 pub fn register_counters(registry: &prometheus::Registry) {
     KEY_UPLOAD.register(registry);
