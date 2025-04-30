@@ -10,4 +10,4 @@ build, test and lint:
         - cargo build
         - cargo clippy --tests --no-deps --workspace
         - cargo fmt --all -- --check
-        - cargo test --all
+        - cargo test --workspace
