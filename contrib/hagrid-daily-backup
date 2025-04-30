@@ -1,6 +1,4 @@
-#!/usr/bin/env zsh
-
-set -e
+#!/usr/bin/env -S zsh -euo pipefail
 
 [[ $# == 4 || $# == 5 ]] || { echo "Usage: $0 keys-internal-dir keys-external-dir encryption-key backup-dir [date]" >&2; exit 1; }
 
