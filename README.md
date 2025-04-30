@@ -45,7 +45,7 @@ Get them (on Debian or Ubuntu) with
 sudo apt install gnutls-bin libssl-dev gcc llvm-dev libclang-dev build-essential pkg-config gettext libsqlite3-dev
 ```
 
-After Rust and the other dependencies are installed, copy the config file, then simply compile and run:
+After Rust and the other dependencies are installed, copy the config file (or run `just init`), then simply compile and run:
 
 ```bash
 cd hagrid
@@ -64,3 +64,8 @@ Community
 ---------
 
 We're in `#hagrid` on OFTC IRC, also reachable via Matrix as `#hagrid:stratum0.org`.
+
+Dependencies
+------------
+
+Read about dependencies in [DEPENDENCIES.md](DEPENDENCIES.md) file.
