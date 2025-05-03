@@ -28,3 +28,13 @@ pub(crate)  struct Opt {
 pub(crate) fn dispatch_cmd(opts: &Opt, db: &KeyDatabase) -> anyhow::Result<()> {
     crate::delete::delete(&db, &opts.query.parse()?, opts.all_bindings, opts.all)
 }
+
+pub(crate) fn print_errors(e: anyhow::Error) {
+    eprint!("{}", e);
+    let mut cause = e.source();
+    while let Some(c) = cause {
+        eprint!(":\n  {}", c);
+        cause = c.source();
+    }
+    eprintln!();
+}

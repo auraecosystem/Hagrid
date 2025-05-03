@@ -6,20 +6,15 @@ mod delete;
 use structopt::StructOpt;
 use hagrid_database::KeyDatabase;
 
+const ERROR_EXIT_CODE: i32 = 2;
+
 fn main() {
-    if let Err(e) = real_main() {
-        eprint!("{}", e);
-        let mut cause = e.source();
-        while let Some(c) = cause {
-            eprint!(":\n  {}", c);
-            cause = c.source();
-        }
-        eprintln!();
-        ::std::process::exit(2);
-    }
+    let Ok(_) = run().map_err(cli::print_errors) else {
+        std::process::exit(ERROR_EXIT_CODE);
+    };
 }
 
-fn real_main() -> anyhow::Result<()> {
+fn run() -> anyhow::Result<()> {
     let opt = &cli::Opt::from_args();
     let db = &KeyDatabase::new_file(opt.base.canonicalize()?)?;
 
