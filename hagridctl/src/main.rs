@@ -1,10 +1,9 @@
 use std::fs;
 use std::path::PathBuf;
-use std::str::FromStr;
 
-use clap::{App, Arg, SubCommand};
 use serde_derive::Deserialize;
 
+mod cli;
 mod import;
 
 #[derive(Deserialize)]
@@ -29,36 +28,7 @@ pub struct HagridConfig {
 }
 
 fn main() -> anyhow::Result<()> {
-    let matches = App::new("Hagrid Control")
-        .version("0.1")
-        .about("Control hagrid database externally")
-        .arg(
-            Arg::with_name("config")
-                .short("c")
-                .long("config")
-                .value_name("FILE")
-                .help("Sets a custom config file")
-                .takes_value(true),
-        )
-        .arg(
-            Arg::with_name("env")
-                .short("e")
-                .long("env")
-                .value_name("ENVIRONMENT")
-                .takes_value(true)
-                .default_value("prod")
-                .possible_values(&["dev", "stage", "prod"]),
-        )
-        .subcommand(
-            SubCommand::with_name("import")
-                .about("Import keys into Hagrid")
-                .arg(
-                    Arg::with_name("keyring files")
-                        .required(true)
-                        .multiple(true),
-                ),
-        )
-        .get_matches();
+    let matches = cli::app().get_matches();
 
     let config_file = matches.value_of("config").unwrap_or("Rocket.toml");
     let config_data = fs::read_to_string(config_file).unwrap();
@@ -70,17 +40,5 @@ fn main() -> anyhow::Result<()> {
         _ => configs.debug,
     };
 
-    if let Some(matches) = matches.subcommand_matches("import") {
-        let keyrings: Vec<PathBuf> = matches
-            .values_of_lossy("keyring files")
-            .unwrap()
-            .iter()
-            .map(|arg| PathBuf::from_str(arg).unwrap())
-            .collect();
-        import::do_import(&config, keyrings)?;
-    } else {
-        println!("{}", matches.usage());
-    }
-
-    Ok(())
+    cli::dispatch_cmd(matches, &config)
 }
