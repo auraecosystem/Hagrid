@@ -7,7 +7,7 @@ use hagrid_database::KeyDatabase;
     name = "hagrid-delete",
     about = "Deletes (address, key)-binding(s), and/or a key(s)."
 )]
-pub(crate)  struct Opt {
+pub(crate) struct Opt {
     /// Base directory.
     #[structopt(parse(from_os_str))]
     pub(crate) base: PathBuf,
