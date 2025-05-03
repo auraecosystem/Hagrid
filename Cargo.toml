@@ -105,4 +105,4 @@ path = "src/main.rs"
 
 [[bin]]
 name = "hagrid-delete"
-path = "src/delete.rs"
+path = "src/delete/main.rs"
