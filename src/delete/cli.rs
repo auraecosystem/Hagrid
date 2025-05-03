@@ -1,5 +1,7 @@
 use structopt::StructOpt;
 use std::path::PathBuf;
+use hagrid_database::KeyDatabase;
+use crate::delete;
 
 #[derive(Debug, StructOpt)]
 #[structopt(
@@ -22,4 +24,8 @@ pub(crate)  struct Opt {
     /// Also delete all bindings and the key.
     #[structopt(long = "all")]
     pub(crate) all: bool,
+}
+
+pub(crate) fn dispatch_cmd(opts: &Opt, db: &KeyDatabase) -> anyhow::Result<()> {
+    delete(&db, &opts.query.parse()?, opts.all_bindings, opts.all)
 }

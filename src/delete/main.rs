@@ -20,9 +20,10 @@ fn main() {
 }
 
 fn real_main() -> anyhow::Result<()> {
-    let opt = cli::Opt::from_args();
-    let db = KeyDatabase::new_file(opt.base.canonicalize()?)?;
-    delete(&db, &opt.query.parse()?, opt.all_bindings, opt.all)
+    let opt = &cli::Opt::from_args();
+    let db = &KeyDatabase::new_file(opt.base.canonicalize()?)?;
+
+    cli::dispatch_cmd(opt, db)
 }
 
 fn delete(
