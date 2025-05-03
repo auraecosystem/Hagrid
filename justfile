@@ -146,6 +146,30 @@ run:
     cargo run
 
 alias r := run
+alias run-hagrid := run
+alias hagrid := run
+
+# Run "hagrid-delete" binary which deletes (address, key)-binding(s), and/or a key(s).
+[group('run')]
+run-hagrid-delete *args:
+    cargo run --bin hagrid-delete -- {{ args }}
+
+alias hagrid-delete := run-hagrid-delete
+alias delete := run-hagrid-delete
+
+# Run "hagridctl" which automate some operations working with database externally, e.g. import keys
+[group('run')]
+run-hagridctl *args:
+    cargo run --package hagridctl -- {{ args }}
+
+alias hagridctl := run-hagridctl
+
+# Run "tester" which allows to seed database with sample data, e.g. for testing
+[group('run')]
+run-tester *args:
+    cargo run --package tester -- {{ args }}
+
+alias tester := run-tester
 
 # Clean compilation artifacts (i.e. "target" directory)
 [group('clean')]
