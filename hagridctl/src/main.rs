@@ -1,10 +1,11 @@
+use clap::Parser;
+
 mod cli;
 mod config;
 mod import;
 
 fn main() -> anyhow::Result<()> {
-    let matches = &cli::app().get_matches();
-    let config = config::load(matches);
+    let cli = &cli::Cli::parse();
 
-    cli::dispatch_cmd(matches, &config)
+    cli::dispatch_cmd(cli, &config::load(cli)?)
 }

@@ -1,13 +1,24 @@
 use std::fs;
 use std::path::PathBuf;
-use clap::ArgMatches;
 use serde_derive::Deserialize;
+use crate::cli;
+use crate::cli::DeploymentEnvironment;
 
 #[derive(Deserialize)]
 struct HagridConfigs {
     debug: HagridConfig,
     staging: HagridConfig,
     release: HagridConfig,
+}
+
+impl HagridConfigs {
+    fn get_by(self, deployment_environment: DeploymentEnvironment) -> HagridConfig {
+        match deployment_environment {
+            DeploymentEnvironment::Development => self.debug,
+            DeploymentEnvironment::Staging => self.staging,
+            DeploymentEnvironment::Production => self.release,
+        }
+    }
 }
 
 // this is not an exact match - Rocket config has more complicated semantics
@@ -24,15 +35,9 @@ pub(crate) struct HagridConfig {
     _maintenance_file: Option<PathBuf>,
 }
 
-pub(crate) fn load(matches: &ArgMatches<'_>) -> HagridConfig {
-    let config_file = matches.value_of("config").unwrap_or("Rocket.toml");
-    let config_data = fs::read_to_string(config_file).unwrap();
-    let configs: HagridConfigs = toml::from_str(&config_data).unwrap();
+pub(crate) fn load(cli: &cli::Cli) -> std::io::Result<HagridConfig> {
+    let config_data = fs::read_to_string(&cli.file)?;
+    let configs: HagridConfigs = toml::from_str(&config_data)?;
 
-    match matches.value_of("env").unwrap() {
-        "dev" => configs.debug,
-        "stage" => configs.staging,
-        "prod" => configs.release,
-        _ => configs.debug,
-    }
+    Ok(configs.get_by(cli.env))
 }
