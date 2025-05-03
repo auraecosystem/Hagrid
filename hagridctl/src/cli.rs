@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 use std::str::FromStr;
 use clap::{App, Arg, ArgMatches, SubCommand};
-use crate::{import, HagridConfig};
+use crate::{import, config::HagridConfig};
 
 pub(crate) fn app<'a, 'b>() -> App<'a, 'b> {
     App::new("Hagrid Control")
@@ -35,7 +35,7 @@ pub(crate) fn app<'a, 'b>() -> App<'a, 'b> {
         )
 }
 
-pub(crate) fn dispatch_cmd(matches: ArgMatches<'_>, config: &HagridConfig) -> anyhow::Result<()> {
+pub(crate) fn dispatch_cmd(matches: &ArgMatches<'_>, config: &HagridConfig) -> anyhow::Result<()> {
     if let Some(matches) = matches.subcommand_matches("import") {
         let keyrings: Vec<PathBuf> = matches
             .values_of_lossy("keyring files")
