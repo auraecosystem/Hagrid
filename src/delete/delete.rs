@@ -2,7 +2,7 @@ use std::convert::TryInto;
 use hagrid_database::{Database, Query, KeyDatabase};
 use hagrid_database::types::Fingerprint;
 
-pub(crate) fn delete(
+pub(crate) fn run(
     db: &KeyDatabase,
     query: &Query,
     all_bindings: bool,

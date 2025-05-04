@@ -36,6 +36,6 @@ pub(crate) enum DeploymentEnvironment {
 
 pub(crate) fn dispatch_cmd(cli: &Cli, config: &HagridConfig) -> anyhow::Result<()> {
     match &cli.command {
-        Command::Import { keyring_files } => import::do_import(&config, keyring_files.to_owned())
+        Command::Import { keyring_files } => import::run(&config, keyring_files.to_owned())
     }
 }

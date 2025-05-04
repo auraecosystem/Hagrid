@@ -27,7 +27,7 @@ pub(crate) struct Cli {
 }
 
 pub(crate) fn dispatch_cmd(cli: &Cli, db: &KeyDatabase) -> anyhow::Result<()> {
-    crate::delete::delete(db, &cli.query, cli.all_bindings, cli.all)
+    crate::delete::run(db, &cli.query, cli.all_bindings, cli.all)
 }
 
 pub(crate) fn print_errors(e: anyhow::Error) {

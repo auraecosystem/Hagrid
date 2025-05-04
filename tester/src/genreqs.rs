@@ -6,7 +6,7 @@ use rand::{Rng, thread_rng};
 
 use crate::util;
 
-pub fn do_genreqs(host: &str, fprs_path: impl AsRef<Path>) -> anyhow::Result<()> {
+pub fn run(host: &str, fprs_path: impl AsRef<Path>) -> anyhow::Result<()> {
     let file = File::open(fprs_path)?;
     let fingerprints: Vec<String> = io::BufReader::new(file)
         .lines()

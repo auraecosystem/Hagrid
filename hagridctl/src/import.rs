@@ -21,7 +21,7 @@ use crate::config::HagridConfig;
 const NUM_THREADS_MAX: usize = 3;
 
 #[allow(clippy::needless_collect)]
-pub fn do_import(config: &HagridConfig, input_files: Vec<PathBuf>) -> anyhow::Result<()> {
+pub fn run(config: &HagridConfig, input_files: Vec<PathBuf>) -> anyhow::Result<()> {
     let num_threads = min(NUM_THREADS_MAX, input_files.len());
     let input_file_chunks = setup_chunks(input_files, num_threads);
 

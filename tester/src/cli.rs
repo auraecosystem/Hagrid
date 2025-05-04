@@ -36,14 +36,14 @@ enum Command {
 pub(crate) fn dispatch_cmd(cli: Cli) -> anyhow::Result<()> {
     match cli.command {
         Command::GenReqs { fingerprints_file, host } => {
-            genreqs::do_genreqs(&host, fingerprints_file)
+            genreqs::run(&host, fingerprints_file)
         }
         Command::Generate {
             cert_count,
             certs_output_file,
             fingerprints_output_file,
         } => {
-            generate::do_generate(cert_count, certs_output_file, fingerprints_output_file)
+            generate::run(cert_count, certs_output_file, fingerprints_output_file)
         }
     }
 }
