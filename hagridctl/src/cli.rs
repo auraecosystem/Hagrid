@@ -84,3 +84,14 @@ pub(crate) fn print_errors(e: anyhow::Error) {
     }
     eprintln!();
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use clap::CommandFactory;
+
+    #[test]
+    fn test_cli() {
+        Cli::command().debug_assert()
+    }
+}

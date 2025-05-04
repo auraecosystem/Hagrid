@@ -46,3 +46,14 @@ pub(crate) fn dispatch_cmd(cli: Cli) -> anyhow::Result<()> {
         } => generate::run(cert_count, certs_output_file, fingerprints_output_file),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use clap::CommandFactory;
+
+    #[test]
+    fn test_cli() {
+        Cli::command().debug_assert()
+    }
+}
