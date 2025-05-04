@@ -2,7 +2,7 @@
 name = "tester"
 version = "0.1.0"
 authors = ["Vincent Breitmoser <look@my.amazin.horse>"]
-description = "Control hagrid database externally"
+description = "Helper CLI for testing the hagrid keyserver"
 edition = "2024"
 
 [dependencies]
