@@ -4,12 +4,12 @@ use std::convert::TryInto;
 use std::path::Path;
 
 pub(crate) fn run(
-    base: impl AsRef<Path>,
+    keys_db_internal_dir: impl AsRef<Path>,
     query: &Query,
     all_bindings: bool,
     mut all: bool,
 ) -> anyhow::Result<()> {
-    let db = &KeyDatabase::new_file(base.as_ref().canonicalize()?)?;
+    let db = &KeyDatabase::new_file(keys_db_internal_dir)?;
 
     match query {
         Query::ByFingerprint(_) | Query::ByKeyID(_) => {

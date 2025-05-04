@@ -2,7 +2,7 @@ use self_cell::self_cell;
 
 use std::convert::TryFrom;
 use std::fs::create_dir_all;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::str::FromStr;
 
 use crate::types::{Email, Fingerprint, KeyID};
@@ -26,8 +26,8 @@ pub struct Sqlite {
 }
 
 impl Sqlite {
-    pub fn new_file(base_dir: impl Into<PathBuf>) -> anyhow::Result<Self> {
-        let base_dir: PathBuf = base_dir.into();
+    pub fn new_file(base_dir: impl AsRef<Path>) -> anyhow::Result<Self> {
+        let base_dir = base_dir.as_ref().to_owned();
 
         let db_file = base_dir.join("keys.sqlite");
         let manager = SqliteConnectionManager::file(db_file);

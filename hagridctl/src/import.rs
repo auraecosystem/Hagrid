@@ -11,7 +11,6 @@ use sequoia_openpgp::parse::{PacketParser, PacketParserResult, Parse};
 
 use hagrid_database::{Database, EmailAddressStatus, ImportResult, KeyDatabase};
 
-use crate::config::HagridConfig;
 use indicatif::{MultiProgress, ProgressBar, ProgressStyle};
 
 // parsing TPKs takes time, so we benefit from some parallelism. however, the
@@ -20,7 +19,10 @@ use indicatif::{MultiProgress, ProgressBar, ProgressStyle};
 const NUM_THREADS_MAX: usize = 3;
 
 #[allow(clippy::needless_collect)]
-pub fn run(config: &HagridConfig, input_files: Vec<PathBuf>) -> anyhow::Result<()> {
+pub fn run(
+    keys_db_internal_dir: impl AsRef<Path>,
+    input_files: Vec<PathBuf>,
+) -> anyhow::Result<()> {
     let num_threads = min(NUM_THREADS_MAX, input_files.len());
     let input_file_chunks = setup_chunks(input_files, num_threads);
 
@@ -30,10 +32,10 @@ pub fn run(config: &HagridConfig, input_files: Vec<PathBuf>) -> anyhow::Result<(
     let threads: Vec<_> = input_file_chunks
         .into_iter()
         .map(|input_file_chunk| {
-            let config = config.clone();
+            let keys_db_internal_dir = keys_db_internal_dir.as_ref().to_owned();
             let multi_progress = multi_progress.clone();
             thread::spawn(move || {
-                import_from_files(&config, input_file_chunk, multi_progress).unwrap();
+                import_from_files(keys_db_internal_dir, input_file_chunk, multi_progress).unwrap();
             })
         })
         .collect();
@@ -109,11 +111,11 @@ impl<'a> ImportStats<'a> {
 }
 
 fn import_from_files(
-    config: &HagridConfig,
+    keys_db_internal_dir: impl AsRef<Path>,
     input_files: Vec<PathBuf>,
     multi_progress: Arc<MultiProgress>,
 ) -> anyhow::Result<()> {
-    let db = KeyDatabase::new_file(config.keys_internal_dir.as_ref().unwrap())?;
+    let db = KeyDatabase::new_file(keys_db_internal_dir.as_ref())?;
 
     for input_file in input_files {
         import_from_file(&db, &input_file, &multi_progress)?;
