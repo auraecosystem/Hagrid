@@ -1,6 +1,6 @@
-use std::path::PathBuf;
 use clap::Parser;
 use hagrid_database::{KeyDatabase, Query};
+use std::path::PathBuf;
 
 #[derive(Parser)]
 #[command(

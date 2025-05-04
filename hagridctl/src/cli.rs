@@ -1,6 +1,6 @@
-use std::path::PathBuf;
+use crate::{config::HagridConfig, import};
 use clap::{Parser, Subcommand, ValueEnum};
-use crate::{import, config::HagridConfig};
+use std::path::PathBuf;
 
 #[derive(Parser)]
 #[command(version, about, long_about = None)]
@@ -36,6 +36,6 @@ pub(crate) enum DeploymentEnvironment {
 
 pub(crate) fn dispatch_cmd(cli: &Cli, config: &HagridConfig) -> anyhow::Result<()> {
     match &cli.command {
-        Command::Import { keyring_files } => import::run(&config, keyring_files.to_owned())
+        Command::Import { keyring_files } => import::run(&config, keyring_files.to_owned()),
     }
 }

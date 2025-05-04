@@ -1,8 +1,8 @@
-use std::fs;
-use std::path::PathBuf;
-use serde_derive::Deserialize;
 use crate::cli;
 use crate::cli::DeploymentEnvironment;
+use serde_derive::Deserialize;
+use std::fs;
+use std::path::PathBuf;
 
 #[derive(Deserialize)]
 struct HagridConfigs {

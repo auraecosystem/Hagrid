@@ -5,7 +5,11 @@ use sequoia_openpgp::{cert::CertBuilder, serialize::Serialize};
 
 use crate::util;
 
-pub fn run(count: u64, output_path: impl AsRef<Path>, fprs_path: impl AsRef<Path>) -> anyhow::Result<()> {
+pub fn run(
+    count: u64,
+    output_path: impl AsRef<Path>,
+    fprs_path: impl AsRef<Path>,
+) -> anyhow::Result<()> {
     let progress_bar = ProgressBar::new(count);
     progress_bar.set_style(
         ProgressStyle::default_bar()

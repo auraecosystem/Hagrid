@@ -1,6 +1,6 @@
-use std::convert::TryInto;
-use hagrid_database::{Database, Query, KeyDatabase};
 use hagrid_database::types::Fingerprint;
+use hagrid_database::{Database, KeyDatabase, Query};
+use std::convert::TryInto;
 
 pub(crate) fn run(
     db: &KeyDatabase,

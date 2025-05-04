@@ -1,6 +1,6 @@
-use std::path::PathBuf;
-use clap::{Parser, Subcommand};
 use crate::{generate, genreqs};
+use clap::{Parser, Subcommand};
+use std::path::PathBuf;
 
 #[derive(Parser)]
 #[command(name = "Hagrid Tester", version, about, long_about = None)]
@@ -35,15 +35,14 @@ enum Command {
 
 pub(crate) fn dispatch_cmd(cli: Cli) -> anyhow::Result<()> {
     match cli.command {
-        Command::GenReqs { fingerprints_file, host } => {
-            genreqs::run(&host, fingerprints_file)
-        }
+        Command::GenReqs {
+            fingerprints_file,
+            host,
+        } => genreqs::run(&host, fingerprints_file),
         Command::Generate {
             cert_count,
             certs_output_file,
             fingerprints_output_file,
-        } => {
-            generate::run(cert_count, certs_output_file, fingerprints_output_file)
-        }
+        } => generate::run(cert_count, certs_output_file, fingerprints_output_file),
     }
 }
