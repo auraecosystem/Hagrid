@@ -1034,7 +1034,6 @@ dependencies = [
  "anyhow",
  "base64 0.10.1",
  "chrono",
- "clap",
  "gettext",
  "gettext-macros",
  "gettext-utils",

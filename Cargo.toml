@@ -90,7 +90,6 @@ hyperx = { workspace = true }
 # this is a slightly annoying update, so keeping this back for now
 lettre = { workspace = true, features = ["builder", "file-transport", "sendmail-transport", "smtp-transport"] }
 rocket_i18n= { workspace = true, features = ["rocket"] }
-clap = { workspace = true, features = ["derive", "unicode"] }
 
 [build-dependencies]
 vergen = { workspace = true }
@@ -101,7 +100,3 @@ regex = { workspace = true }
 [[bin]]
 name = "hagrid"
 path = "src/main.rs"
-
-[[bin]]
-name = "hagrid-delete"
-path = "src/delete/main.rs"
