@@ -3,7 +3,7 @@
 mod cli;
 mod delete;
 
-use structopt::StructOpt;
+use clap::Parser;
 use hagrid_database::KeyDatabase;
 
 const ERROR_EXIT_CODE: i32 = 2;
@@ -15,8 +15,8 @@ fn main() {
 }
 
 fn run() -> anyhow::Result<()> {
-    let opt = &cli::Opt::from_args();
-    let db = &KeyDatabase::new_file(opt.base.canonicalize()?)?;
+    let cli = &cli::Cli::parse();
+    let db = &KeyDatabase::new_file(cli.base.canonicalize()?)?;
 
-    cli::dispatch_cmd(opt, db)
+    cli::dispatch_cmd(cli, db)
 }
