@@ -4,7 +4,7 @@ use hagrid_database::Query;
 use std::path::PathBuf;
 
 #[derive(Parser)]
-#[command(version, about, long_about = None)]
+#[command(version, about, long_about = None, help_expected = true)]
 pub(crate) struct Cli {
     #[arg(
         short = 'c',
@@ -16,6 +16,7 @@ pub(crate) struct Cli {
     file: PathBuf,
 
     #[arg(short = 'e', long = "environment", value_enum, value_name = "ENVIRONMENT", default_value_t = DeploymentEnvironment::Production, global = true)]
+    /// Specify section of configuration to use. Usually coupled to deployment environment name
     env: DeploymentEnvironment,
 
     #[command(subcommand)]
@@ -41,6 +42,7 @@ enum Command {
     /// Import keys into Hagrid
     Import {
         #[arg(required = true)]
+        /// List of keyring files to import
         keyring_files: Vec<PathBuf>,
     },
 }

@@ -3,7 +3,7 @@ use clap::{Parser, Subcommand};
 use std::path::PathBuf;
 
 #[derive(Parser)]
-#[command(name = "Hagrid Tester", version, about, long_about = None)]
+#[command(name = "Hagrid Tester", version, about, long_about = None, help_expected = true)]
 pub(crate) struct Cli {
     #[command(subcommand)]
     command: Command,
@@ -16,7 +16,7 @@ enum Command {
         #[arg(long = "fingerprints-file", default_value = "fingerprints.txt")]
         /// path to read fingerprints from
         fingerprints_file: PathBuf,
-        #[arg()]
+        /// host to generate requests for
         host: String,
     },
     /// Generate a test set of certificates
