@@ -11,9 +11,8 @@ use sequoia_openpgp::parse::{PacketParser, PacketParserResult, Parse};
 
 use hagrid_database::{Database, EmailAddressStatus, ImportResult, KeyDatabase};
 
-use indicatif::{MultiProgress, ProgressBar, ProgressStyle};
-
 use crate::config::HagridConfig;
+use indicatif::{MultiProgress, ProgressBar, ProgressStyle};
 
 // parsing TPKs takes time, so we benefit from some parallelism. however, the
 // database is locked during the entire merge operation, so we get diminishing

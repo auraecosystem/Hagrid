@@ -1,8 +1,7 @@
-use crate::cli;
 use crate::cli::DeploymentEnvironment;
 use serde_derive::Deserialize;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[derive(Deserialize)]
 struct HagridConfigs {
@@ -35,9 +34,12 @@ pub(crate) struct HagridConfig {
     _maintenance_file: Option<PathBuf>,
 }
 
-pub(crate) fn load(cli: &cli::Cli) -> std::io::Result<HagridConfig> {
-    let config_data = fs::read_to_string(&cli.file)?;
+pub(crate) fn load(
+    file: impl AsRef<Path>,
+    env: DeploymentEnvironment,
+) -> std::io::Result<HagridConfig> {
+    let config_data = fs::read_to_string(file)?;
     let configs: HagridConfigs = toml::from_str(&config_data)?;
 
-    Ok(configs.get_by(cli.env))
+    Ok(configs.get_by(env))
 }

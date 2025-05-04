@@ -1,4 +1,4 @@
-use crate::{config::HagridConfig, delete, import};
+use crate::{config, delete, import};
 use clap::{Parser, Subcommand, ValueEnum};
 use hagrid_database::Query;
 use std::path::PathBuf;
@@ -6,13 +6,6 @@ use std::path::PathBuf;
 #[derive(Parser)]
 #[command(version, about, long_about = None)]
 pub(crate) struct Cli {
-    #[arg(short = 'c', long = "config", default_value = "Rocket.toml")]
-    /// Sets a custom config file
-    pub(crate) file: PathBuf,
-
-    #[arg(value_enum, value_name = "ENVIRONMENT", default_value_t = DeploymentEnvironment::Production)]
-    pub(crate) env: DeploymentEnvironment,
-
     #[command(subcommand)]
     command: Command,
 }
@@ -38,7 +31,14 @@ enum Command {
     },
     /// Import keys into Hagrid
     Import {
-        #[arg(required = true)]
+        #[arg(short = 'c', long = "config", default_value = "Rocket.toml")]
+        /// Sets a custom config file
+        file: PathBuf,
+
+        #[arg(value_enum, value_name = "ENVIRONMENT", default_value_t = DeploymentEnvironment::Production)]
+        env: DeploymentEnvironment,
+
+        #[arg(required = true, last = true)]
         keyring_files: Vec<PathBuf>,
     },
 }
@@ -53,15 +53,19 @@ pub(crate) enum DeploymentEnvironment {
     Development,
 }
 
-pub(crate) fn dispatch_cmd(cli: &Cli, config: &HagridConfig) -> anyhow::Result<()> {
-    match &cli.command {
+pub(crate) fn dispatch_cmd(cli: Cli) -> anyhow::Result<()> {
+    match cli.command {
         Command::Delete {
             base,
             query,
             all_bindings,
             all,
-        } => delete::run(base, query, *all_bindings, *all),
-        Command::Import { keyring_files } => import::run(config, keyring_files.to_owned()),
+        } => delete::run(base, &query, all_bindings, all),
+        Command::Import {
+            file,
+            env,
+            keyring_files,
+        } => import::run(&config::load(file, env)?, keyring_files),
     }
 }
 
