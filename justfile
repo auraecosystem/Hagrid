@@ -101,10 +101,10 @@ check:
 
 alias c := check
 
-# Compile Rust code
+# Compile all Rust code
 [group('compile')]
-build:
-    cargo build
+build *args='--workspace':
+    cargo build {{ args }}
 
 alias b := build
 
