@@ -70,7 +70,8 @@ impl Sqlite {
                 conn.trace(Some(|query| {
                     println!("{}", query);
                 }));
-                Result::Ok(())
+
+                Ok(())
             }
 
             fn on_release(&self, conn: rusqlite::Connection) {
