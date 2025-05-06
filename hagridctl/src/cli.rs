@@ -19,11 +19,11 @@ enum Command {
     /// Delete (address, key)-binding(s), and/or a key(s).
     Delete {
         #[arg(long)]
-        /// Also delete all bindings.
+        /// Also, delete all bindings
         all_bindings: bool,
 
         #[arg(long)]
-        /// Also delete all bindings and the key.
+        /// Also, delete all bindings and the key
         all: bool,
 
         /// E-Mail address, Fingerprint, or KeyID of the TPK to delete.
