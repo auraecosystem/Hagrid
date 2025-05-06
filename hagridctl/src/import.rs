@@ -19,10 +19,7 @@ use indicatif::{MultiProgress, ProgressBar, ProgressStyle};
 const NUM_THREADS_MAX: usize = 3;
 
 #[allow(clippy::needless_collect)]
-pub fn run(
-    keys_db_internal_dir: impl AsRef<Path>,
-    input_files: Vec<PathBuf>,
-) -> anyhow::Result<()> {
+pub fn run(db_file_path: impl AsRef<Path>, input_files: Vec<PathBuf>) -> anyhow::Result<()> {
     let num_threads = min(NUM_THREADS_MAX, input_files.len());
     let input_file_chunks = setup_chunks(input_files, num_threads);
 
@@ -32,10 +29,10 @@ pub fn run(
     let threads: Vec<_> = input_file_chunks
         .into_iter()
         .map(|input_file_chunk| {
-            let keys_db_internal_dir = keys_db_internal_dir.as_ref().to_owned();
+            let db_file_path = db_file_path.as_ref().to_owned();
             let multi_progress = multi_progress.clone();
             thread::spawn(move || {
-                import_from_files(keys_db_internal_dir, input_file_chunk, multi_progress).unwrap();
+                import_from_files(db_file_path, input_file_chunk, multi_progress).unwrap();
             })
         })
         .collect();
@@ -111,11 +108,14 @@ impl<'a> ImportStats<'a> {
 }
 
 fn import_from_files(
-    keys_db_internal_dir: impl AsRef<Path>,
+    db_file_path: impl AsRef<Path>,
     input_files: Vec<PathBuf>,
     multi_progress: Arc<MultiProgress>,
 ) -> anyhow::Result<()> {
-    let db = KeyDatabase::new_file(keys_db_internal_dir.as_ref())?;
+    let db = KeyDatabase::new_file(
+        &db_file_path,
+        KeyDatabase::log_dir_path_from_db_file_path(&db_file_path)?,
+    )?;
 
     for input_file in input_files {
         import_from_file(&db, &input_file, &multi_progress)?;

@@ -1,23 +1,14 @@
-use crate::{config, delete, import};
-use clap::{Parser, Subcommand, ValueEnum};
+use crate::{delete, import};
+use clap::{Parser, Subcommand};
 use hagrid_database::Query;
 use std::path::PathBuf;
 
 #[derive(Parser)]
 #[command(version, about, long_about = None, help_expected = true)]
 pub(crate) struct Cli {
-    #[arg(
-        short = 'c',
-        long = "config",
-        default_value = "Rocket.toml",
-        global = true
-    )]
-    /// Sets a custom config file
-    file: PathBuf,
-
-    #[arg(short = 'e', long = "environment", value_enum, value_name = "ENVIRONMENT", default_value_t = DeploymentEnvironment::Production, global = true)]
-    /// Specify section of configuration to use. Usually coupled to deployment environment name
-    env: DeploymentEnvironment,
+    #[arg(long, required = false, env = "HAGRID_DB_FILE_PATH")]
+    /// Set a path to the Sqlite database file
+    db_file_path: PathBuf,
 
     #[command(subcommand)]
     command: Command,
@@ -47,31 +38,16 @@ enum Command {
     },
 }
 
-#[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, ValueEnum)]
-pub(crate) enum DeploymentEnvironment {
-    #[value(alias = "prod")]
-    Production,
-    #[value(alias = "stage")]
-    Staging,
-    #[value(alias = "dev")]
-    Development,
-}
-
 pub(crate) fn dispatch_cmd(cli: &Cli) -> anyhow::Result<()> {
-    let keys_db_internal_dir = config::load(&cli.file, cli.env)?
-        .keys_internal_dir
-        .unwrap()
-        .canonicalize()?;
+    let db_file_path = cli.db_file_path.canonicalize()?;
 
     match &cli.command {
         Command::Delete {
             query,
             all_bindings,
             all,
-        } => delete::run(keys_db_internal_dir, query, *all_bindings, *all),
-        Command::Import { keyring_files } => {
-            import::run(keys_db_internal_dir, keyring_files.to_owned())
-        }
+        } => delete::run(db_file_path, query, *all_bindings, *all),
+        Command::Import { keyring_files } => import::run(db_file_path, keyring_files.to_owned()),
     }
 }
 

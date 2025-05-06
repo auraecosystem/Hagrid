@@ -516,8 +516,10 @@ fn configure_prometheus(config: &Figment) -> Option<PrometheusMetrics> {
 fn configure_db_service(config: &Figment) -> anyhow::Result<KeyDatabase> {
     let keys_internal_dir: PathBuf = config.extract_inner("keys_internal_dir")?;
 
-    let sqlite_db = KeyDatabase::new_file(keys_internal_dir)?;
-    Ok(sqlite_db)
+    KeyDatabase::new_file(
+        KeyDatabase::db_file_path(&keys_internal_dir),
+        KeyDatabase::log_dir_path(&keys_internal_dir),
+    )
 }
 
 fn configure_hagrid_state(config: &Figment) -> anyhow::Result<HagridState> {

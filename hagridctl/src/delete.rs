@@ -4,12 +4,15 @@ use std::convert::TryInto;
 use std::path::Path;
 
 pub(crate) fn run(
-    keys_db_internal_dir: impl AsRef<Path>,
+    db_file_path: impl AsRef<Path>,
     query: &Query,
     all_bindings: bool,
     mut all: bool,
 ) -> anyhow::Result<()> {
-    let db = &KeyDatabase::new_file(keys_db_internal_dir)?;
+    let db = &KeyDatabase::new_file(
+        &db_file_path,
+        KeyDatabase::log_dir_path_from_db_file_path(&db_file_path)?,
+    )?;
 
     match query {
         Query::ByFingerprint(_) | Query::ByKeyID(_) => {

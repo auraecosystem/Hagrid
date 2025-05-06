@@ -7,7 +7,7 @@ use std::str::FromStr;
 
 use crate::types::{Email, Fingerprint, KeyID};
 use crate::{Database, Query};
-use anyhow::format_err;
+use anyhow::{anyhow, format_err};
 use sequoia_openpgp::{Cert, policy::StandardPolicy};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -21,18 +21,41 @@ use crate::{DatabaseTransaction, wkd};
 
 pub const POLICY: StandardPolicy = StandardPolicy::new();
 
+const DEFAULT_DB_FILE_NAME: &str = "keys.sqlite";
+const DEFAULT_LOG_DIR_NAME: &str = "log";
+
 pub struct Sqlite {
     pool: r2d2::Pool<SqliteConnectionManager>,
 }
 
 impl Sqlite {
-    pub fn new_file(base_dir: impl AsRef<Path>) -> anyhow::Result<Self> {
-        let base_dir = base_dir.as_ref().to_owned();
+    pub fn new_file(db_file: impl AsRef<Path>, log_dir: impl AsRef<Path>) -> anyhow::Result<Self> {
+        create_dir_all(log_dir)?;
 
-        let db_file = base_dir.join("keys.sqlite");
-        let manager = SqliteConnectionManager::file(db_file);
+        Self::new_internal(SqliteConnectionManager::file(db_file))
+    }
 
-        Self::new_internal(base_dir, manager)
+    pub fn log_dir_path(base_dir: impl AsRef<Path>) -> PathBuf {
+        base_dir.as_ref().join(DEFAULT_LOG_DIR_NAME)
+    }
+
+    pub fn log_dir_path_from_db_file_path(
+        db_file_path: impl AsRef<Path>,
+    ) -> anyhow::Result<PathBuf> {
+        db_file_path
+            .as_ref()
+            .parent()
+            .ok_or_else(|| {
+                anyhow!(
+                    "Can't get log dir path from invalid db file path: {:?}",
+                    db_file_path.as_ref()
+                )
+            })
+            .map(|parent_dir_path| parent_dir_path.join(DEFAULT_LOG_DIR_NAME))
+    }
+
+    pub fn db_file_path(base_dir: impl AsRef<Path>) -> PathBuf {
+        base_dir.as_ref().join(DEFAULT_DB_FILE_NAME)
     }
 
     #[cfg(test)]
@@ -67,10 +90,7 @@ impl Sqlite {
         Ok(r2d2::Pool::builder().build(manager)?)
     }
 
-    fn new_internal(base_dir: PathBuf, manager: SqliteConnectionManager) -> anyhow::Result<Self> {
-        let keys_dir_log = base_dir.join("log");
-        create_dir_all(&keys_dir_log)?;
-
+    fn new_internal(manager: SqliteConnectionManager) -> anyhow::Result<Self> {
         let pool = Self::build_pool(manager)?;
         let conn = pool.get()?;
         conn.pragma_update(None, "journal_mode", "wal")?;
@@ -493,7 +513,14 @@ mod tests {
 
     fn open_db() -> (TempDir, Sqlite) {
         let tmpdir = TempDir::new().unwrap();
-        let db = Sqlite::new_file(tmpdir.path()).unwrap();
+        let tempdir_path = tmpdir.path();
+
+        let db = Sqlite::new_file(
+            Sqlite::db_file_path(tempdir_path),
+            Sqlite::log_dir_path(tempdir_path),
+        )
+        .unwrap();
+
         (tmpdir, db)
     }
 
@@ -707,7 +734,12 @@ mod tests {
     #[test]
     fn reverse_fingerprint_to_path() {
         let tmpdir = TempDir::new().unwrap();
-        let db = Sqlite::new_file(tmpdir.path()).unwrap();
+        let tmpdir_path = tmpdir.path();
+        let db = Sqlite::new_file(
+            Sqlite::db_file_path(tmpdir_path),
+            Sqlite::log_dir_path(tmpdir_path),
+        )
+        .unwrap();
 
         let _fp: Fingerprint = "CBCD8F030588653EEDD7E2659B7DD433F254904A".parse().unwrap();
 

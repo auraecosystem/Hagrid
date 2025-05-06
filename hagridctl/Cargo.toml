@@ -24,6 +24,6 @@ pathdiff = { workspace = true }
 idna = { workspace = true }
 fs2 = { workspace = true }
 walkdir = { workspace = true }
-clap = { workspace = true, features = ["derive", "unicode"] }
+clap = { workspace = true, features = ["derive", "unicode", "env"] }
 toml = { workspace = true }
 indicatif = { workspace = true }
