@@ -9,7 +9,7 @@ use std::thread;
 use sequoia_openpgp::Packet;
 use sequoia_openpgp::parse::{PacketParser, PacketParserResult, Parse};
 
-use hagrid_database::{Database, EmailAddressStatus, ImportResult, KeyDatabase};
+use hagrid_database::{Database, EmailAddressStatus, ImportResult, Sqlite};
 
 use indicatif::{MultiProgress, ProgressBar, ProgressStyle};
 
@@ -112,9 +112,9 @@ fn import_from_files(
     input_files: Vec<PathBuf>,
     multi_progress: Arc<MultiProgress>,
 ) -> anyhow::Result<()> {
-    let db = KeyDatabase::new_file(
+    let db = Sqlite::new_file(
         &db_file_path,
-        KeyDatabase::log_dir_path_from_db_file_path(&db_file_path)?,
+        Sqlite::log_dir_path_from_db_file_path(&db_file_path)?,
     )?;
 
     for input_file in input_files {
@@ -125,7 +125,7 @@ fn import_from_files(
 }
 
 fn import_from_file(
-    db: &KeyDatabase,
+    db: &Sqlite,
     input: &Path,
     multi_progress: &MultiProgress,
 ) -> anyhow::Result<()> {
@@ -207,6 +207,6 @@ fn read_file_to_tpks(
     Ok(())
 }
 
-fn import_key(db: &KeyDatabase, packets: Vec<Packet>) -> anyhow::Result<ImportResult> {
+fn import_key(db: &Sqlite, packets: Vec<Packet>) -> anyhow::Result<ImportResult> {
     sequoia_openpgp::Cert::from_packets(packets.into_iter()).and_then(|tpk| db.merge(tpk))
 }

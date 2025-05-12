@@ -26,7 +26,7 @@ use crate::rate_limiter::RateLimiter;
 use crate::template_helpers::TemplateOverrides;
 use crate::tokens;
 
-use hagrid_database::{Database, KeyDatabase, Query, StatefulTokens, types::Fingerprint};
+use hagrid_database::{Database, Query, Sqlite, StatefulTokens, types::Fingerprint};
 
 use std::convert::TryInto;
 
@@ -303,11 +303,7 @@ impl RequestOrigin {
     }
 }
 
-pub fn key_to_response_plain(
-    db: &rocket::State<KeyDatabase>,
-    i18n: I18n,
-    query: Query,
-) -> MyResponse {
+pub fn key_to_response_plain(db: &rocket::State<Sqlite>, i18n: I18n, query: Query) -> MyResponse {
     if query.is_invalid() {
         return MyResponse::bad_request_plain(describe_query_error(&i18n, &query));
     }
@@ -513,12 +509,12 @@ fn configure_prometheus(config: &Figment) -> Option<PrometheusMetrics> {
     Some(prometheus)
 }
 
-fn configure_db_service(config: &Figment) -> anyhow::Result<KeyDatabase> {
+fn configure_db_service(config: &Figment) -> anyhow::Result<Sqlite> {
     let keys_internal_dir: PathBuf = config.extract_inner("keys_internal_dir")?;
 
-    KeyDatabase::new_file(
-        KeyDatabase::db_file_path(&keys_internal_dir),
-        KeyDatabase::log_dir_path(&keys_internal_dir),
+    Sqlite::new_file(
+        Sqlite::db_file_path(&keys_internal_dir),
+        Sqlite::log_dir_path(&keys_internal_dir),
     )
 }
 
@@ -698,7 +694,7 @@ pub mod tests {
     }
 
     pub fn assert_consistency(rocket: &rocket::Rocket<rocket::Orbit>) {
-        let db = rocket.state::<KeyDatabase>().unwrap();
+        let db = rocket.state::<Sqlite>().unwrap();
         db.check_consistency().unwrap();
     }
 

@@ -11,7 +11,7 @@ use rocket_i18n::I18n;
 use url::percent_encoding::{DEFAULT_ENCODE_SET, utf8_percent_encode};
 
 use hagrid_database::{
-    Database, KeyDatabase, Query,
+    Database, Query, Sqlite,
     types::{Email, Fingerprint, KeyID},
 };
 
@@ -73,7 +73,7 @@ impl std::str::FromStr for Hkp {
 
 #[post("/pks/add", format = "multipart/form-data", data = "<data>")]
 pub async fn pks_add_form_data(
-    db: &rocket::State<KeyDatabase>,
+    db: &rocket::State<Sqlite>,
     tokens_stateless: &rocket::State<tokens::Service>,
     rate_limiter: &rocket::State<RateLimiter>,
     i18n: I18n,
@@ -95,7 +95,7 @@ pub async fn pks_add_form_data(
 )]
 pub async fn pks_add_form(
     origin: RequestOrigin,
-    db: &rocket::State<KeyDatabase>,
+    db: &rocket::State<Sqlite>,
     tokens_stateless: &rocket::State<tokens::Service>,
     rate_limiter: &rocket::State<RateLimiter>,
     mail_service: &rocket::State<mail::Service>,
@@ -189,7 +189,7 @@ fn send_welcome_mail(
 
 #[get("/pks/lookup?<op>&<search>")]
 pub fn pks_lookup(
-    db: &rocket::State<KeyDatabase>,
+    db: &rocket::State<Sqlite>,
     i18n: I18n,
     op: Option<String>,
     search: Option<String>,
@@ -227,7 +227,7 @@ pub fn pks_lookup(
 
 #[get("/pks/internal/index/<query_string>")]
 pub fn pks_internal_index(
-    db: &rocket::State<KeyDatabase>,
+    db: &rocket::State<Sqlite>,
     i18n: I18n,
     query_string: String,
 ) -> MyResponse {
@@ -237,7 +237,7 @@ pub fn pks_internal_index(
     }
 }
 
-fn key_to_hkp_index(db: &rocket::State<KeyDatabase>, i18n: I18n, query: Query) -> MyResponse {
+fn key_to_hkp_index(db: &rocket::State<Sqlite>, i18n: I18n, query: Query) -> MyResponse {
     use sequoia_openpgp::policy::StandardPolicy;
     use sequoia_openpgp::types::RevocationStatus;
 

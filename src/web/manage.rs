@@ -10,7 +10,7 @@ use crate::tokens::{self, StatelessSerializable};
 use crate::web::vks_web;
 use crate::web::{MyResponse, RequestOrigin};
 use gettext_macros::i18n;
-use hagrid_database::{Database, KeyDatabase, Query, types::Email, types::Fingerprint};
+use hagrid_database::{Database, Query, Sqlite, types::Email, types::Fingerprint};
 use serde_derive::{Deserialize, Serialize};
 
 use std::convert::TryFrom;
@@ -69,7 +69,7 @@ pub fn vks_manage(origin: RequestOrigin, i18n: I18n) -> MyResponse {
 #[get("/manage/<token>")]
 pub fn vks_manage_key(
     origin: RequestOrigin,
-    db: &rocket::State<KeyDatabase>,
+    db: &rocket::State<Sqlite>,
     i18n: I18n,
     token: String,
     token_service: &rocket::State<tokens::Service>,
@@ -121,7 +121,7 @@ pub fn vks_manage_key(
 
 #[post("/manage", data = "<request>")]
 pub fn vks_manage_post(
-    db: &rocket::State<KeyDatabase>,
+    db: &rocket::State<Sqlite>,
     origin: RequestOrigin,
     mail_service: &rocket::State<mail::Service>,
     rate_limiter: &rocket::State<RateLimiter>,
@@ -194,7 +194,7 @@ pub fn vks_manage_post(
 #[post("/manage/unpublish", data = "<request>")]
 pub fn vks_manage_unpublish(
     origin: RequestOrigin,
-    db: &rocket::State<KeyDatabase>,
+    db: &rocket::State<Sqlite>,
     i18n: I18n,
     token_service: &rocket::State<tokens::Service>,
     request: Form<forms::ManageDelete>,
@@ -205,7 +205,7 @@ pub fn vks_manage_unpublish(
 
 pub fn vks_manage_unpublish_or_fail(
     origin: RequestOrigin,
-    db: &rocket::State<KeyDatabase>,
+    db: &rocket::State<Sqlite>,
     token_service: &rocket::State<tokens::Service>,
     i18n: I18n,
     request: Form<forms::ManageDelete>,

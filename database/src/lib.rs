@@ -20,7 +20,7 @@ pub mod wkd;
 
 mod fs;
 mod sqlite;
-pub use self::sqlite::Sqlite as KeyDatabase;
+pub use crate::sqlite::Sqlite;
 
 mod stateful_tokens;
 pub use stateful_tokens::StatefulTokens;

@@ -1,10 +1,10 @@
 use crate::web::MyResponse;
-use hagrid_database::{Database, KeyDatabase};
+use hagrid_database::{Database, Sqlite};
 use rocket::get;
 
 // WKD queries
 #[get("/.well-known/openpgpkey/<domain>/hu/<wkd_hash>")]
-pub fn wkd_query(db: &rocket::State<KeyDatabase>, domain: String, wkd_hash: String) -> MyResponse {
+pub fn wkd_query(db: &rocket::State<Sqlite>, domain: String, wkd_hash: String) -> MyResponse {
     match db.by_domain_and_hash_wkd(&domain, &wkd_hash) {
         Some(key) => MyResponse::wkd(key, &wkd_hash),
         None => MyResponse::not_found_plain("No key found for this email address."),

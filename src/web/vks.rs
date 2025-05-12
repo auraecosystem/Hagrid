@@ -4,7 +4,7 @@ use crate::rate_limiter::RateLimiter;
 use crate::tokens::{self, StatelessSerializable};
 use crate::web::RequestOrigin;
 use hagrid_database::{
-    Database, EmailAddressStatus, ImportResult, KeyDatabase, StatefulTokens, TpkStatus,
+    Database, EmailAddressStatus, ImportResult, Sqlite, StatefulTokens, TpkStatus,
     types::{Email, Fingerprint},
 };
 
@@ -100,7 +100,7 @@ struct VerifyTpkState {
 impl StatelessSerializable for VerifyTpkState {}
 
 pub fn process_key(
-    db: &KeyDatabase,
+    db: &Sqlite,
     i18n: &I18n,
     tokens_stateless: &tokens::Service,
     rate_limiter: &RateLimiter,
@@ -156,7 +156,7 @@ fn log_db_merge(import_result: anyhow::Result<ImportResult>) -> anyhow::Result<I
     import_result
 }
 
-fn process_key_multiple(db: &KeyDatabase, tpks: Vec<Cert>) -> response::UploadResponse {
+fn process_key_multiple(db: &Sqlite, tpks: Vec<Cert>) -> response::UploadResponse {
     let key_fprs: Vec<_> = tpks
         .into_iter()
         .flat_map(|tpk| Fingerprint::try_from(tpk.fingerprint()).map(|fpr| (fpr, tpk)))
@@ -167,7 +167,7 @@ fn process_key_multiple(db: &KeyDatabase, tpks: Vec<Cert>) -> response::UploadRe
 }
 
 fn process_key_single(
-    db: &KeyDatabase,
+    db: &Sqlite,
     i18n: &I18n,
     tokens_stateless: &tokens::Service,
     rate_limiter: &RateLimiter,
@@ -203,7 +203,7 @@ fn process_key_single(
 }
 
 pub fn request_verify(
-    db: &rocket::State<KeyDatabase>,
+    db: &rocket::State<Sqlite>,
     origin: &RequestOrigin,
     token_stateful: &rocket::State<StatefulTokens>,
     token_stateless: &rocket::State<tokens::Service>,
@@ -254,7 +254,7 @@ pub fn request_verify(
 }
 
 fn check_tpk_state(
-    db: &KeyDatabase,
+    db: &Sqlite,
     token_stateless: &tokens::Service,
     i18n: &I18n,
     token: &str,
@@ -293,7 +293,7 @@ fn send_verify_email(
 }
 
 pub fn verify_confirm(
-    db: &rocket::State<KeyDatabase>,
+    db: &rocket::State<Sqlite>,
     i18n: &I18n,
     token_service: &rocket::State<StatefulTokens>,
     token: String,
@@ -310,7 +310,7 @@ pub fn verify_confirm(
 }
 
 fn check_publish_token(
-    db: &KeyDatabase,
+    db: &Sqlite,
     token_service: &StatefulTokens,
     token: String,
 ) -> anyhow::Result<(Fingerprint, Email)> {

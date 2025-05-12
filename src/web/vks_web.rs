@@ -18,7 +18,7 @@ use crate::mail;
 use crate::rate_limiter::RateLimiter;
 use crate::tokens;
 use crate::web::{MyResponse, RequestOrigin};
-use hagrid_database::{Database, KeyDatabase, Query, StatefulTokens};
+use hagrid_database::{Database, Query, Sqlite, StatefulTokens};
 
 use crate::web::vks;
 use crate::web::vks::response::*;
@@ -219,7 +219,7 @@ pub fn upload(origin: RequestOrigin, i18n: I18n) -> MyResponse {
 
 #[post("/upload/submit", format = "multipart/form-data", data = "<data>")]
 pub async fn upload_post_form_data(
-    db: &rocket::State<KeyDatabase>,
+    db: &rocket::State<Sqlite>,
     origin: RequestOrigin,
     tokens_stateless: &rocket::State<tokens::Service>,
     rate_limiter: &rocket::State<RateLimiter>,
@@ -234,7 +234,7 @@ pub async fn upload_post_form_data(
 }
 
 pub async fn process_post_form_data(
-    db: &rocket::State<KeyDatabase>,
+    db: &rocket::State<Sqlite>,
     tokens_stateless: &rocket::State<tokens::Service>,
     rate_limiter: &rocket::State<RateLimiter>,
     i18n: I18n,
@@ -246,7 +246,7 @@ pub async fn process_post_form_data(
 
 #[get("/search?<q>")]
 pub fn search(
-    db: &rocket::State<KeyDatabase>,
+    db: &rocket::State<Sqlite>,
     origin: RequestOrigin,
     i18n: I18n,
     q: String,
@@ -258,7 +258,7 @@ pub fn search(
 }
 
 fn key_to_response(
-    db: &rocket::State<KeyDatabase>,
+    db: &rocket::State<Sqlite>,
     origin: RequestOrigin,
     i18n: I18n,
     query_string: String,
@@ -287,7 +287,7 @@ fn key_to_response(
 
 #[put("/", data = "<data>")]
 pub async fn quick_upload(
-    db: &rocket::State<KeyDatabase>,
+    db: &rocket::State<Sqlite>,
     tokens_stateless: &rocket::State<tokens::Service>,
     rate_limiter: &rocket::State<RateLimiter>,
     i18n: I18n,
@@ -308,7 +308,7 @@ pub async fn quick_upload(
 
 #[get("/upload/<token>", rank = 2)]
 pub fn quick_upload_proceed(
-    db: &rocket::State<KeyDatabase>,
+    db: &rocket::State<Sqlite>,
     origin: RequestOrigin,
     token_stateful: &rocket::State<StatefulTokens>,
     token_stateless: &rocket::State<tokens::Service>,
@@ -337,7 +337,7 @@ pub fn quick_upload_proceed(
     data = "<data>"
 )]
 pub async fn upload_post_form(
-    db: &rocket::State<KeyDatabase>,
+    db: &rocket::State<Sqlite>,
     origin: RequestOrigin,
     tokens_stateless: &rocket::State<tokens::Service>,
     rate_limiter: &rocket::State<RateLimiter>,
@@ -351,7 +351,7 @@ pub async fn upload_post_form(
 }
 
 pub async fn process_post_form(
-    db: &KeyDatabase,
+    db: &Sqlite,
     tokens_stateless: &tokens::Service,
     rate_limiter: &RateLimiter,
     i18n: &I18n,
@@ -380,7 +380,7 @@ pub async fn process_post_form(
 }
 
 async fn process_upload(
-    db: &KeyDatabase,
+    db: &Sqlite,
     tokens_stateless: &tokens::Service,
     rate_limiter: &RateLimiter,
     i18n: &I18n,
@@ -412,7 +412,7 @@ async fn process_upload(
 }
 
 fn process_multipart(
-    db: &KeyDatabase,
+    db: &Sqlite,
     tokens_stateless: &tokens::Service,
     rate_limiter: &RateLimiter,
     i18n: &I18n,
@@ -440,7 +440,7 @@ fn process_multipart(
     data = "<request>"
 )]
 pub fn request_verify_form(
-    db: &rocket::State<KeyDatabase>,
+    db: &rocket::State<Sqlite>,
     origin: RequestOrigin,
     token_stateful: &rocket::State<StatefulTokens>,
     token_stateless: &rocket::State<tokens::Service>,
@@ -470,7 +470,7 @@ pub fn request_verify_form(
     data = "<request>"
 )]
 pub fn request_verify_form_data(
-    db: &rocket::State<KeyDatabase>,
+    db: &rocket::State<Sqlite>,
     origin: RequestOrigin,
     token_stateful: &rocket::State<StatefulTokens>,
     token_stateless: &rocket::State<tokens::Service>,
@@ -496,7 +496,7 @@ pub fn request_verify_form_data(
 
 #[post("/verify/<token>")]
 pub fn verify_confirm(
-    db: &rocket::State<KeyDatabase>,
+    db: &rocket::State<Sqlite>,
     origin: RequestOrigin,
     token_service: &rocket::State<StatefulTokens>,
     rate_limiter: &rocket::State<RateLimiter>,

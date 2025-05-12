@@ -7,10 +7,10 @@ use crate::dump::{self, Kind};
 use crate::i18n_helpers::describe_query_error;
 use crate::web::MyResponse;
 
-use hagrid_database::{Database, KeyDatabase, Query};
+use hagrid_database::{Database, Query, Sqlite};
 
 #[get("/debug?<q>")]
-pub fn debug_info(db: &rocket::State<KeyDatabase>, i18n: I18n, q: String) -> MyResponse {
+pub fn debug_info(db: &rocket::State<Sqlite>, i18n: I18n, q: String) -> MyResponse {
     let query = match q.parse::<Query>() {
         Ok(query) => query,
         Err(_) => return MyResponse::bad_request_plain("bad request"),

@@ -1,5 +1,5 @@
 use hagrid_database::types::Fingerprint;
-use hagrid_database::{Database, KeyDatabase, Query};
+use hagrid_database::{Database, Query, Sqlite};
 use std::convert::TryInto;
 use std::path::Path;
 
@@ -9,9 +9,9 @@ pub(crate) fn run(
     all_bindings: bool,
     mut all: bool,
 ) -> anyhow::Result<()> {
-    let db = &KeyDatabase::new_file(
+    let db = &Sqlite::new_file(
         &db_file_path,
-        KeyDatabase::log_dir_path_from_db_file_path(&db_file_path)?,
+        Sqlite::log_dir_path_from_db_file_path(&db_file_path)?,
     )?;
 
     match query {

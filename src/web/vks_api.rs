@@ -11,7 +11,7 @@ use crate::mail;
 use crate::rate_limiter::RateLimiter;
 use crate::tokens;
 use hagrid_database::{
-    KeyDatabase, Query, StatefulTokens,
+    Query, Sqlite, StatefulTokens,
     types::{Email, Fingerprint, KeyID},
 };
 
@@ -93,7 +93,7 @@ fn upload_ok_json(response: UploadResponse) -> Result<serde_json::Value, JsonErr
 
 #[post("/vks/v1/upload", format = "json", data = "<data>")]
 pub fn upload_json(
-    db: &rocket::State<KeyDatabase>,
+    db: &rocket::State<Sqlite>,
     tokens_stateless: &rocket::State<tokens::Service>,
     rate_limiter: &rocket::State<RateLimiter>,
     i18n: I18n,
@@ -131,7 +131,7 @@ fn get_locale(langs: &rocket::State<Translations>, locales: Vec<String>) -> I18n
 
 #[post("/vks/v1/request-verify", format = "json", data = "<data>")]
 pub fn request_verify_json(
-    db: &rocket::State<KeyDatabase>,
+    db: &rocket::State<Sqlite>,
     langs: &rocket::State<Translations>,
     origin: RequestOrigin,
     token_stateful: &rocket::State<StatefulTokens>,
@@ -171,11 +171,7 @@ pub fn request_verify_fallback(origin: RequestOrigin) -> JsonErrorResponse {
 }
 
 #[get("/vks/v1/by-fingerprint/<fpr>")]
-pub fn vks_v1_by_fingerprint(
-    db: &rocket::State<KeyDatabase>,
-    i18n: I18n,
-    fpr: String,
-) -> MyResponse {
+pub fn vks_v1_by_fingerprint(db: &rocket::State<Sqlite>, i18n: I18n, fpr: String) -> MyResponse {
     let query = match fpr.parse::<Fingerprint>() {
         Ok(fpr) => Query::ByFingerprint(fpr),
         Err(_) => return MyResponse::bad_request_plain("malformed fingerprint"),
@@ -185,7 +181,7 @@ pub fn vks_v1_by_fingerprint(
 }
 
 #[get("/vks/v1/by-email/<email>")]
-pub fn vks_v1_by_email(db: &rocket::State<KeyDatabase>, i18n: I18n, email: String) -> MyResponse {
+pub fn vks_v1_by_email(db: &rocket::State<Sqlite>, i18n: I18n, email: String) -> MyResponse {
     let email = email.replace("%40", "@");
     let query = match email.parse::<Email>() {
         Ok(email) => Query::ByEmail(email),
@@ -196,7 +192,7 @@ pub fn vks_v1_by_email(db: &rocket::State<KeyDatabase>, i18n: I18n, email: Strin
 }
 
 #[get("/vks/v1/by-keyid/<kid>")]
-pub fn vks_v1_by_keyid(db: &rocket::State<KeyDatabase>, i18n: I18n, kid: String) -> MyResponse {
+pub fn vks_v1_by_keyid(db: &rocket::State<Sqlite>, i18n: I18n, kid: String) -> MyResponse {
     let query = match kid.parse::<KeyID>() {
         Ok(keyid) => Query::ByKeyID(keyid),
         Err(_) => return MyResponse::bad_request_plain("malformed key id"),
