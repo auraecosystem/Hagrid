@@ -50,7 +50,7 @@ impl Output for StringOutput {
 impl HelperDef for I18NHelper {
     fn call<'reg: 'rc, 'rc>(
         &self,
-        h: &Helper<'reg, 'rc>,
+        h: &Helper<'rc>,
         reg: &'reg Handlebars,
         context: &'rc Context,
         rcx: &mut RenderContext<'reg, '_>,
