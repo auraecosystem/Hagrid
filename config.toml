@@ -15,5 +15,6 @@ menu = [
   "about/news/_index.md",
   "about/usage.md",
   "about/faq.md",
+  "about/stats.md",
   "about/privacy.md",
 ]
