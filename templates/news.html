@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="about {%- if page %} {{ page.slug }}{%- endif -%}">
+{% include "partials/menu.html" %}
+{% if section.content %}{{ section.content | safe }}{% endif %}
+
+{% for post in section.pages %}
+{% set post_date = post.date | date(format="%Y-%m-%d") %}
+{% set post_id = post_date ~ "-" ~ post.slug %}
+<h2 id="{{ post_id }}">
+<div style="float: right; font-size: small; line-height: 2em;">{{post.date}} 📅</div>
+<a style="color: black;" href="{{ section.permalink | safe}}#{{ post_id | safe}}">{{ post.title }}</a>
+</h2>
+{{ post.content | safe }}
+{% if not loop.last %}
+<hr style="margin-top: 2em; margin-bottom: 2em;">
+{% endif %}
+{% endfor %}
+
+</div>
+{% endblock content %}
