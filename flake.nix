@@ -9,11 +9,15 @@
       commitShaShort = if self ? rev then (pkgs.lib.substring 0 10 self.rev) else self.dirtyShortRev;
     in rec {
       packages.hagrid = pkgs.callPackage ./. { inherit commitShaShort; };
+      packages.hagridctl = pkgs.callPackage ./hagridctl.nix { };
       packages.wkdDomainChecker = pkgs.callPackage ./wkd-domain-checker/. { };
 
       packages.default = packages.hagrid;
     }) // {
-      overlays.hagrid = (final: prev: { hagrid = self.packages."${final.system}".hagrid; });
+      overlays.hagrid = (final: prev: {
+        hagrid = self.packages."${final.system}".hagrid;
+        hagridctl = self.packages."${final.system}".hagridctl;
+      });
       overlays.wkdDomainChecker = (final: prev: { wkdDomainChecker = self.packages."${final.system}".wkdDomainChecker; });
 
       overlays.default = self.overlays.hagrid;
