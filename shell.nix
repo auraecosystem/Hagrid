@@ -3,7 +3,7 @@ let
     "https://github.com/oxalica/rust-overlay/archive/master.tar.gz");
 
   pkgs = import <nixpkgs> { overlays = [ oxalica_overlay ]; };
-  rust_channel = pkgs.rust-bin.fromRustupToolchainFile ./rust-toolchain;
+  rust_channel = pkgs.rust-bin.fromRustupToolchainFile ./rust-toolchain.toml;
   #rust_channel = pkgs.rust-bin.stable.latest.default;
 in
 pkgs.mkShell {
