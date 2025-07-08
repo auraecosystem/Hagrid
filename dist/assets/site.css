@@ -91,7 +91,6 @@ span.brand {
 
 h1 {
   padding-bottom: 0.75em;
-  padding-bottom: 0.75em;
 }
 
 .ui p {
@@ -109,6 +108,12 @@ hr {
 
 a.brand {
   color: #050505;
+}
+
+a.brand img {
+  height: 1.2em;
+  margin-right: 20px;
+  vertical-align: text-top;
 }
 
 .usage > h2 a, .usage > h2 a:visited {
