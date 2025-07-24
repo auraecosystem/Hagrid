@@ -226,7 +226,12 @@ pub trait Database<'a>: Sync + Send {
 
         let is_ok = is_revoked
             || full_tpk_new.keys().subkeys().next().is_some()
-            || full_tpk_new.userids().next().is_some();
+            || full_tpk_new.userids().next().is_some()
+            || full_tpk_new
+                .primary_key()
+                .self_signatures()
+                .next()
+                .is_some();
         if !is_ok {
             // self.write_to_quarantine(&fpr_primary, &tpk_to_string(&full_tpk_new)?)?;
             return Err(anyhow!("Not a well-formed key!"));
