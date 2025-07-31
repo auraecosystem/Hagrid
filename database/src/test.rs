@@ -1333,38 +1333,24 @@ pub fn test_unsigned_uids<'a>(db: &'a mut impl Database<'a>) {
 }
 
 pub fn test_no_selfsig<'a>(db: &'a mut impl Database<'a>) {
-    let mut key: Key<SecretParts, PrimaryRole> =
+    let key: Key<SecretParts, PrimaryRole> =
         Key4::generate_ecc(true, sequoia_openpgp::types::Curve::Ed25519)
             .unwrap()
             .into();
-    let mut tpk = Cert::try_from(vec![Packet::SecretKey(key.clone())]).unwrap();
-    let fpr = Fingerprint::try_from(tpk.fingerprint()).unwrap();
+    // manually create a naked key without any signatures
+    let tpk = Cert::try_from(vec![Packet::SecretKey(key.clone())]).unwrap();
 
     // don't allow upload of naked key
     assert!(db.merge(tpk.clone()).is_err());
+}
 
-    // create direct-key signature manually
-    let date = SystemTime::now();
-    key.set_creation_time(date).unwrap();
-    let sig = SignatureBuilder::new(SignatureType::DirectKey)
-        .set_hash_algo(sequoia_openpgp::types::HashAlgorithm::SHA512)
-        .set_signature_creation_time(date)
-        .unwrap()
-        .set_features(Features::sequoia())
-        .unwrap()
-        .set_key_flags(KeyFlags::empty().set_certification())
-        .unwrap()
-        .set_preferred_hash_algorithms(vec![(HashAlgorithm::SHA512), (HashAlgorithm::SHA256)])
-        .unwrap();
+pub fn test_allow_dks<'a>(db: &'a mut impl Database<'a>) {
+    // generate a new User ID-less key, Sequoia adds a Direct Key Signature to it
+    let (cert, _) = CertBuilder::new().generate().unwrap();
 
-    let mut signer = key.clone().into_keypair().unwrap();
-    let sig = sig
-        .sign_direct_key(&mut signer, key.parts_as_public().role_as_primary())
-        .unwrap();
-    tpk = tpk.insert_packets(sig).unwrap();
-    let tpk_status = db.merge(tpk.clone()).unwrap().into_tpk_status();
+    let fpr = Fingerprint::try_from(cert.fingerprint()).unwrap();
+    let tpk_status = db.merge(cert).unwrap().into_tpk_status();
     check_log_entry(db, &fpr);
-    // the key is not revoked with only a DKS
     assert_eq!(
         TpkStatus {
             is_revoked: false,
@@ -1373,20 +1359,17 @@ pub fn test_no_selfsig<'a>(db: &'a mut impl Database<'a>) {
         },
         tpk_status
     );
+}
 
-    // now revoke it
-    let revocation = tpk
-        .revoke(
-            &mut key.clone().into_keypair().unwrap(),
-            ReasonForRevocation::KeyCompromised,
-            b"whoopsie!",
-        )
-        .unwrap();
+pub fn test_allow_revoked<'a>(db: &'a mut impl Database<'a>) {
+    // generate a new User ID-less key, Sequoia adds a Direct Key Signature to it
+    let (cert, revocation) = CertBuilder::new().generate().unwrap();
+    // revoke the certificate
+    let cert = cert.insert_packets(revocation).unwrap();
 
-    tpk = tpk.insert_packets(revocation).unwrap();
-    let tpk_status = db.merge(tpk.clone()).unwrap().into_tpk_status();
+    let fpr = Fingerprint::try_from(cert.fingerprint()).unwrap();
+    let tpk_status = db.merge(cert).unwrap().into_tpk_status();
     check_log_entry(db, &fpr);
-    // it's correctly revoked
     assert_eq!(
         TpkStatus {
             is_revoked: true,

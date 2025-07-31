@@ -726,6 +726,20 @@ mod tests {
     }
 
     #[test]
+    fn allow_dks() {
+        let (_tmp_dir, mut db) = open_db();
+        test::test_allow_dks(&mut db);
+        db.check_consistency().expect("inconsistent database");
+    }
+
+    #[test]
+    fn allow_revoked() {
+        let (_tmp_dir, mut db) = open_db();
+        test::test_allow_revoked(&mut db);
+        db.check_consistency().expect("inconsistent database");
+    }
+
+    #[test]
     fn bad_uids() {
         let (_tmp_dir, mut db) = open_db();
         test::test_bad_uids(&mut db);
