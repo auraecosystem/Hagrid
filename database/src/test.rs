@@ -16,13 +16,11 @@
 
 use std::convert::{TryFrom, TryInto};
 use std::str::FromStr;
-use std::time::SystemTime;
 
 use crate::types::{Email, Fingerprint, KeyID};
 use crate::{Database, Query};
 use sequoia_openpgp::packet::Key;
-use sequoia_openpgp::packet::key::{Key4, PrimaryRole, PublicParts, SecretParts};
-use sequoia_openpgp::types::{Features, HashAlgorithm};
+use sequoia_openpgp::packet::key::{Key4, PrimaryRole, SecretParts};
 use sequoia_openpgp::{
     Cert, Packet,
     cert::{CertBuilder, UserIDRevocationBuilder},
