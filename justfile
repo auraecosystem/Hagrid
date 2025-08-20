@@ -16,7 +16,7 @@ SQLITE_DB_FILE_PATH := 'state/keys-internal/keys.sqlite'
 [group('setup')]
 init: init-rocket-config
 
-# Copy Rocket's template configuration from Rocket.toml.disk to Rocket.toml. Rocket is Rust web framework. See https://rocket.rs/guide/v0.5/configuration/#configuration
+# Copy Rocket's template configuration from Rocket.toml.dist to Rocket.toml. Rocket is Rust web framework. See https://rocket.rs/guide/v0.5/configuration/#configuration
 [group('setup')]
 init-rocket-config:
     #!/usr/bin/env -S bash -euo pipefail
