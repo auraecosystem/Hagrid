@@ -391,8 +391,14 @@ fn errors(
     Ok(Custom(status_code, response_body))
 }
 
-pub fn serve() -> anyhow::Result<rocket::Rocket<rocket::Build>> {
-    rocket_factory(rocket::build())
+pub fn run() -> Result<(), rocket::Error> {
+    let rocket = rocket_factory(rocket::build()).expect("Rocket config must succeed");
+
+    ::rocket::async_main(async move {
+        let _rocket = rocket.ignite().await?.launch().await?;
+
+        Ok(())
+    })
 }
 
 compile_i18n!();
