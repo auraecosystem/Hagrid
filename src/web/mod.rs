@@ -409,10 +409,8 @@ pub fn get_i18n() -> Vec<(&'static str, gettext::Catalog)> {
     include_i18n!()
 }
 
-fn rocket_factory(
-    mut rocket: rocket::Rocket<rocket::Build>,
-) -> anyhow::Result<rocket::Rocket<rocket::Build>> {
-    let routes = routes![
+fn routes() -> Vec<rocket::Route> {
+    routes![
         // infra
         root,
         about,
@@ -463,8 +461,12 @@ fn rocket_factory(
         maintenance::maintenance_error_web,
         maintenance::maintenance_error_json,
         maintenance::maintenance_error_plain,
-    ];
+    ]
+}
 
+fn rocket_factory(
+    mut rocket: rocket::Rocket<rocket::Build>,
+) -> anyhow::Result<rocket::Rocket<rocket::Build>> {
     let figment = rocket.figment();
     let db_service = configure_db_service(figment)?;
     let hagrid_state = configure_hagrid_state(figment)?;
@@ -495,7 +497,7 @@ fn rocket_factory(
         .manage(db_service)
         .manage(rate_limiter)
         .manage(localized_template_list)
-        .mount("/", routes);
+        .mount("/", routes());
 
     if let Some(prometheus) = prometheus {
         rocket = rocket
