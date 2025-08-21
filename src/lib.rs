@@ -11,6 +11,7 @@ mod i18n;
 mod i18n_helpers;
 mod mail;
 mod rate_limiter;
+mod routes;
 mod sealed_state;
 mod template_helpers;
 mod tokens;

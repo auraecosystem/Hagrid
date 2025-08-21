@@ -1,23 +1,16 @@
 use rocket::fairing::{Fairing, Info, Kind};
 use rocket::http::Method;
 use rocket::{Data, Request};
-use rocket::{async_trait, get, uri};
-use rocket_dyn_templates::Template;
-use rocket_i18n::I18n;
-use serde_json::json;
-
-use crate::web::MyResponse;
+use rocket::{async_trait, uri};
 use serde_derive::Serialize;
 use std::fs;
 use std::path::PathBuf;
-
-use super::util::get_commit_sha;
 
 pub struct MaintenanceMode {
     maintenance_file: PathBuf,
 }
 
-mod templates {
+pub mod templates {
     use serde_derive::Serialize;
 
     #[derive(Serialize)]
@@ -46,13 +39,19 @@ impl Fairing for MaintenanceMode {
 
         let path = request.uri().path().as_str();
         if self.is_request_json(path) {
-            request.set_uri(uri!(maintenance_error_json(message)));
+            request.set_uri(uri!(crate::routes::maintenance::maintenance_error_json(
+                message
+            )));
             request.set_method(Method::Get);
         } else if self.is_request_plain(path, request.method()) {
-            request.set_uri(uri!(maintenance_error_plain(message)));
+            request.set_uri(uri!(crate::routes::maintenance::maintenance_error_plain(
+                message
+            )));
             request.set_method(Method::Get);
         } else if self.is_request_web(path) {
-            request.set_uri(uri!(maintenance_error_web(message)));
+            request.set_uri(uri!(crate::routes::maintenance::maintenance_error_web(
+                message
+            )));
             request.set_method(Method::Get);
         }
     }
@@ -83,28 +82,7 @@ impl MaintenanceMode {
     }
 }
 
-#[get("/maintenance/plain/<message>")]
-pub fn maintenance_error_plain(message: String) -> MyResponse {
-    MyResponse::MaintenancePlain(message)
-}
-
 #[derive(Serialize)]
-struct JsonErrorMessage {
-    message: String,
-}
-
-#[get("/maintenance/json/<message>")]
-pub fn maintenance_error_json(message: String) -> MyResponse {
-    MyResponse::MaintenanceJson(json!(JsonErrorMessage { message }))
-}
-
-#[get("/maintenance/web/<message>")]
-pub fn maintenance_error_web(message: String, i18n: I18n) -> MyResponse {
-    let ctx = templates::MaintenanceMode {
-        message,
-        version: env!("VERGEN_SEMVER").to_string(),
-        commit: get_commit_sha(),
-        lang: i18n.lang.to_owned(),
-    };
-    MyResponse::Maintenance(Template::render("maintenance", ctx))
+pub struct JsonErrorMessage {
+    pub message: String,
 }

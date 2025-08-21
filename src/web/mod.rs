@@ -1,10 +1,8 @@
 use hyperx::header::{Charset, ContentDisposition, DispositionParam, DispositionType};
-use rocket::fs::NamedFile;
 use rocket::http::{Header, Status};
 use rocket::outcome::Outcome;
-use rocket::response::status::Custom;
 use rocket::response::{Responder, Response};
-use rocket::{async_trait, get, request, routes};
+use rocket::{async_trait, request};
 use rocket_dyn_templates::{Engines, Template};
 use rocket_i18n::I18n;
 use rocket_prometheus::PrometheusMetrics;
@@ -17,25 +15,23 @@ use util::get_commit_sha;
 use std::env;
 use std::path::PathBuf;
 
-use crate::counters;
 use crate::i18n::I18NHelper;
 use crate::i18n_helpers::describe_query_error;
 use crate::mail;
 use crate::rate_limiter::RateLimiter;
 use crate::template_helpers::TemplateOverrides;
 use crate::tokens;
+use crate::{counters, routes};
 
 use hagrid_database::{Database, Query, Sqlite, StatefulTokens, types::Fingerprint};
 
-mod debug_web;
-mod hkp;
-mod maintenance;
-mod manage;
-mod util;
-mod vks;
-mod vks_api;
-mod vks_web;
-mod wkd;
+pub mod hkp;
+pub mod maintenance;
+pub mod manage;
+pub mod util;
+pub mod vks;
+pub mod vks_api;
+pub mod vks_web;
 
 use crate::web::maintenance::MaintenanceMode;
 
@@ -200,7 +196,7 @@ impl MyResponse {
     }
 }
 
-mod templates {
+pub mod templates {
     use super::{I18n, RequestOrigin, util::get_commit_sha};
     use serde_derive::Serialize;
 
@@ -262,7 +258,7 @@ mod templates {
 
 pub struct HagridState {
     /// Assets directory, mounted to /assets, served by hagrid or nginx
-    assets_dir: PathBuf,
+    pub assets_dir: PathBuf,
 
     /// XXX
     base_uri: String,
@@ -292,7 +288,7 @@ impl<'r> request::FromRequest<'r> for RequestOrigin {
 }
 
 impl RequestOrigin {
-    fn get_base_uri(&self) -> &str {
+    pub fn get_base_uri(&self) -> &str {
         match self {
             RequestOrigin::Direct(uri) => uri.as_str(),
             RequestOrigin::OnionService(uri) => uri.as_str(),
@@ -317,77 +313,6 @@ pub fn key_to_response_plain(db: &rocket::State<Sqlite>, i18n: I18n, query: Quer
     }
 }
 
-#[get("/assets/<file..>")]
-async fn files(file: PathBuf, state: &rocket::State<HagridState>) -> Option<NamedFile> {
-    NamedFile::open(state.assets_dir.join(file)).await.ok()
-}
-
-#[get("/")]
-fn root(origin: RequestOrigin, i18n: I18n) -> MyResponse {
-    MyResponse::ok_bare("index", i18n, origin)
-}
-
-#[get("/about")]
-fn about(origin: RequestOrigin, i18n: I18n) -> MyResponse {
-    MyResponse::ok_bare("about/about", i18n, origin)
-}
-
-#[get("/about/news")]
-fn news(origin: RequestOrigin, i18n: I18n) -> MyResponse {
-    MyResponse::ok_bare("about/news", i18n, origin)
-}
-
-#[get("/atom.xml")]
-fn news_atom(origin: RequestOrigin, i18n: I18n) -> MyResponse {
-    MyResponse::xml("atom", i18n, origin)
-}
-
-#[get("/about/faq")]
-fn faq(origin: RequestOrigin, i18n: I18n) -> MyResponse {
-    MyResponse::ok_bare("about/faq", i18n, origin)
-}
-
-#[get("/about/usage")]
-fn usage(origin: RequestOrigin, i18n: I18n) -> MyResponse {
-    MyResponse::ok_bare("about/usage", i18n, origin)
-}
-
-#[get("/about/privacy")]
-fn privacy(origin: RequestOrigin, i18n: I18n) -> MyResponse {
-    MyResponse::ok_bare("about/privacy", i18n, origin)
-}
-
-#[get("/about/api")]
-fn apidoc(origin: RequestOrigin, i18n: I18n) -> MyResponse {
-    MyResponse::ok_bare("about/api", i18n, origin)
-}
-
-#[get("/about/stats")]
-fn stats(origin: RequestOrigin, i18n: I18n) -> MyResponse {
-    MyResponse::ok_bare("about/stats", i18n, origin)
-}
-
-#[get("/errors/<code>/<template>")]
-fn errors(
-    i18n: I18n,
-    origin: RequestOrigin,
-    code: u16,
-    template: String,
-) -> Result<Custom<Template>, &'static str> {
-    if !template
-        .chars()
-        .all(|x| x == '-' || char::is_ascii_alphabetic(&x))
-    {
-        return Err("bad request");
-    }
-    let status_code = Status::from_code(code).ok_or("bad request")?;
-    let response_body = Template::render(
-        format!("errors/{}-{}", code, template),
-        templates::HagridLayout::new(templates::Bare { dummy: () }, i18n, origin),
-    );
-    Ok(Custom(status_code, response_body))
-}
-
 pub fn run() -> Result<(), rocket::Error> {
     // TODO: expect statement is actually misleading and there could be many other kind of errors,
     //     apart from configuration ones. So, we have to rework this error handling.
@@ -406,61 +331,6 @@ compile_i18n!();
 // *in compilation order*. We use a helper function here to make this order consistent.
 pub fn get_i18n() -> Vec<(&'static str, gettext::Catalog)> {
     include_i18n!()
-}
-
-fn routes() -> Vec<rocket::Route> {
-    routes![
-        // infra
-        root,
-        about,
-        news,
-        news_atom,
-        privacy,
-        apidoc,
-        faq,
-        usage,
-        files,
-        stats,
-        errors,
-        // VKSv1
-        vks_api::vks_v1_by_email,
-        vks_api::vks_v1_by_fingerprint,
-        vks_api::vks_v1_by_keyid,
-        vks_api::upload_json,
-        vks_api::upload_fallback,
-        vks_api::request_verify_json,
-        vks_api::request_verify_fallback,
-        // User interaction.
-        vks_web::search,
-        vks_web::upload,
-        vks_web::upload_post_form,
-        vks_web::upload_post_form_data,
-        vks_web::request_verify_form,
-        vks_web::request_verify_form_data,
-        vks_web::verify_confirm,
-        vks_web::verify_confirm_form,
-        vks_web::quick_upload,
-        vks_web::quick_upload_proceed,
-        // Debug
-        debug_web::debug_info,
-        // HKP
-        hkp::pks_lookup,
-        hkp::pks_add_form,
-        hkp::pks_add_form_data,
-        hkp::pks_internal_index,
-        // WKD
-        wkd::wkd_policy,
-        wkd::wkd_query,
-        // Manage
-        manage::vks_manage,
-        manage::vks_manage_key,
-        manage::vks_manage_post,
-        manage::vks_manage_unpublish,
-        // Maintenance error page
-        maintenance::maintenance_error_web,
-        maintenance::maintenance_error_json,
-        maintenance::maintenance_error_plain,
-    ]
 }
 
 fn rocket_factory(
@@ -509,7 +379,7 @@ fn rocket_factory(
         .manage(db_service)
         .manage(rate_limiter)
         .manage(localized_template_list)
-        .mount("/", routes());
+        .mount("/", routes::routes());
 
     if let Some(prometheus) = prometheus {
         rocket = rocket

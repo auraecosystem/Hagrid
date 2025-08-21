@@ -2,23 +2,20 @@ use multipart::server::Multipart;
 use multipart::server::save::Entries;
 use multipart::server::save::SaveResult::*;
 
-use gettext_macros::i18n;
 use rocket::Data;
 use rocket::data::ByteUnit;
 use rocket::form::Form;
 use rocket::form::ValueField;
 use rocket::http::ContentType;
 use rocket::uri;
-use rocket::{get, post, put};
 use rocket_i18n::I18n;
 use url::percent_encoding::percent_decode;
 
 use crate::i18n_helpers::describe_query_error;
-use crate::mail;
 use crate::rate_limiter::RateLimiter;
 use crate::tokens;
 use crate::web::{MyResponse, RequestOrigin};
-use hagrid_database::{Database, Query, Sqlite, StatefulTokens};
+use hagrid_database::{Database, Query, Sqlite};
 
 use crate::web::vks;
 use crate::web::vks::response::*;
@@ -26,9 +23,9 @@ use anyhow::anyhow;
 use std::collections::HashMap;
 use std::io::Cursor;
 
-const UPLOAD_LIMIT: ByteUnit = ByteUnit::Mebibyte(1);
+pub const UPLOAD_LIMIT: ByteUnit = ByteUnit::Mebibyte(1);
 
-mod forms {
+pub mod forms {
     use rocket::FromForm;
     use serde_derive::Deserialize;
 
@@ -44,7 +41,7 @@ mod forms {
     }
 }
 
-mod template {
+pub mod template {
     use serde_derive::Serialize;
 
     #[derive(Serialize)]
@@ -98,10 +95,14 @@ mod template {
 }
 
 impl MyResponse {
-    fn upload_response_quick(response: UploadResponse, i18n: I18n, origin: RequestOrigin) -> Self {
+    pub fn upload_response_quick(
+        response: UploadResponse,
+        i18n: I18n,
+        origin: RequestOrigin,
+    ) -> Self {
         match response {
             UploadResponse::Ok { token, .. } => {
-                let uri = uri!(quick_upload_proceed(token));
+                let uri = uri!(crate::routes::vks::quick_upload_proceed(token));
                 let text = format!(
                     "Key successfully uploaded. Proceed with verification here:\n{}{}\n",
                     origin.get_base_uri(),
@@ -119,7 +120,7 @@ impl MyResponse {
         }
     }
 
-    fn upload_response(response: UploadResponse, i18n: I18n, origin: RequestOrigin) -> Self {
+    pub fn upload_response(response: UploadResponse, i18n: I18n, origin: RequestOrigin) -> Self {
         match response {
             UploadResponse::Ok {
                 token,
@@ -153,7 +154,7 @@ impl MyResponse {
         i18n: I18n,
         origin: RequestOrigin,
     ) -> Self {
-        let key_link = uri!(search(q = &key_fpr)).to_string();
+        let key_link = uri!(crate::routes::vks::search(q = &key_fpr)).to_string();
 
         let count_revoked = uid_status
             .iter()
@@ -198,7 +199,7 @@ impl MyResponse {
         let keys = key_fprs
             .into_iter()
             .map(|fpr| {
-                let key_link = uri!(search(q = &fpr)).to_string();
+                let key_link = uri!(crate::routes::vks::search(q = &fpr)).to_string();
                 template::UploadOkKey {
                     key_fpr: fpr,
                     key_link,
@@ -209,27 +210,6 @@ impl MyResponse {
         let context = template::UploadOkMultiple { keys };
 
         MyResponse::ok("upload/upload-ok-multiple", context, i18n, origin)
-    }
-}
-
-#[get("/upload")]
-pub fn upload(origin: RequestOrigin, i18n: I18n) -> MyResponse {
-    MyResponse::ok_bare("upload/upload", i18n, origin)
-}
-
-#[post("/upload/submit", format = "multipart/form-data", data = "<data>")]
-pub async fn upload_post_form_data(
-    db: &rocket::State<Sqlite>,
-    origin: RequestOrigin,
-    tokens_stateless: &rocket::State<tokens::Service>,
-    rate_limiter: &rocket::State<RateLimiter>,
-    i18n: I18n,
-    cont_type: &ContentType,
-    data: Data<'_>,
-) -> MyResponse {
-    match process_upload(db, tokens_stateless, rate_limiter, &i18n, data, cont_type).await {
-        Ok(response) => MyResponse::upload_response(response, i18n, origin),
-        Err(err) => MyResponse::bad_request("upload/upload", err, i18n, origin),
     }
 }
 
@@ -244,20 +224,7 @@ pub async fn process_post_form_data(
     process_upload(db, tokens_stateless, rate_limiter, &i18n, data, cont_type).await
 }
 
-#[get("/search?<q>")]
-pub fn search(
-    db: &rocket::State<Sqlite>,
-    origin: RequestOrigin,
-    i18n: I18n,
-    q: String,
-) -> MyResponse {
-    match q.parse::<Query>() {
-        Ok(query) => key_to_response(db, origin, i18n, q, query),
-        Err(e) => MyResponse::bad_request("index", e, i18n, origin),
-    }
-}
-
-fn key_to_response(
+pub fn key_to_response(
     db: &rocket::State<Sqlite>,
     origin: RequestOrigin,
     i18n: I18n,
@@ -283,71 +250,6 @@ fn key_to_response(
     };
 
     MyResponse::ok("found", context, i18n, origin)
-}
-
-#[put("/", data = "<data>")]
-pub async fn quick_upload(
-    db: &rocket::State<Sqlite>,
-    tokens_stateless: &rocket::State<tokens::Service>,
-    rate_limiter: &rocket::State<RateLimiter>,
-    i18n: I18n,
-    origin: RequestOrigin,
-    data: Data<'_>,
-) -> MyResponse {
-    let buf = match data.open(UPLOAD_LIMIT).into_bytes().await {
-        Ok(buf) => buf.into_inner(),
-        Err(error) => return MyResponse::bad_request("400-plain", anyhow!(error), i18n, origin),
-    };
-
-    MyResponse::upload_response_quick(
-        vks::process_key(db, &i18n, tokens_stateless, rate_limiter, Cursor::new(buf)),
-        i18n,
-        origin,
-    )
-}
-
-#[get("/upload/<token>", rank = 2)]
-pub fn quick_upload_proceed(
-    db: &rocket::State<Sqlite>,
-    origin: RequestOrigin,
-    token_stateful: &rocket::State<StatefulTokens>,
-    token_stateless: &rocket::State<tokens::Service>,
-    mail_service: &rocket::State<mail::Service>,
-    rate_limiter: &rocket::State<RateLimiter>,
-    i18n: I18n,
-    token: String,
-) -> MyResponse {
-    let result = vks::request_verify(
-        db,
-        &origin,
-        token_stateful,
-        token_stateless,
-        mail_service,
-        rate_limiter,
-        &i18n,
-        token,
-        vec![],
-    );
-    MyResponse::upload_response(result, i18n, origin)
-}
-
-#[post(
-    "/upload/submit",
-    format = "application/x-www-form-urlencoded",
-    data = "<data>"
-)]
-pub async fn upload_post_form(
-    db: &rocket::State<Sqlite>,
-    origin: RequestOrigin,
-    tokens_stateless: &rocket::State<tokens::Service>,
-    rate_limiter: &rocket::State<RateLimiter>,
-    i18n: I18n,
-    data: Data<'_>,
-) -> MyResponse {
-    match process_post_form(db, tokens_stateless, rate_limiter, &i18n, data).await {
-        Ok(response) => MyResponse::upload_response(response, i18n, origin),
-        Err(err) => MyResponse::bad_request("upload/upload", err, i18n, origin),
-    }
 }
 
 pub async fn process_post_form(
@@ -379,7 +281,7 @@ pub async fn process_post_form(
     Err(anyhow!("No keytext found"))
 }
 
-async fn process_upload(
+pub async fn process_upload(
     db: &Sqlite,
     tokens_stateless: &tokens::Service,
     rate_limiter: &RateLimiter,
@@ -432,110 +334,4 @@ fn process_multipart(
         Some(_) => Err(anyhow!("Multiple keytexts found")),
         None => Err(anyhow!("No keytext found")),
     }
-}
-
-#[post(
-    "/upload/request-verify",
-    format = "application/x-www-form-urlencoded",
-    data = "<request>"
-)]
-pub fn request_verify_form(
-    db: &rocket::State<Sqlite>,
-    origin: RequestOrigin,
-    token_stateful: &rocket::State<StatefulTokens>,
-    token_stateless: &rocket::State<tokens::Service>,
-    mail_service: &rocket::State<mail::Service>,
-    rate_limiter: &rocket::State<RateLimiter>,
-    i18n: I18n,
-    request: Form<forms::VerifyRequest>,
-) -> MyResponse {
-    let forms::VerifyRequest { token, address } = request.into_inner();
-    let result = vks::request_verify(
-        db,
-        &origin,
-        token_stateful,
-        token_stateless,
-        mail_service,
-        rate_limiter,
-        &i18n,
-        token,
-        vec![address],
-    );
-    MyResponse::upload_response(result, i18n, origin)
-}
-
-#[post(
-    "/upload/request-verify",
-    format = "multipart/form-data",
-    data = "<request>"
-)]
-pub fn request_verify_form_data(
-    db: &rocket::State<Sqlite>,
-    origin: RequestOrigin,
-    token_stateful: &rocket::State<StatefulTokens>,
-    token_stateless: &rocket::State<tokens::Service>,
-    mail_service: &rocket::State<mail::Service>,
-    rate_limiter: &rocket::State<RateLimiter>,
-    i18n: I18n,
-    request: Form<forms::VerifyRequest>,
-) -> MyResponse {
-    let forms::VerifyRequest { token, address } = request.into_inner();
-    let result = vks::request_verify(
-        db,
-        &origin,
-        token_stateful,
-        token_stateless,
-        mail_service,
-        rate_limiter,
-        &i18n,
-        token,
-        vec![address],
-    );
-    MyResponse::upload_response(result, i18n, origin)
-}
-
-#[post("/verify/<token>")]
-pub fn verify_confirm(
-    db: &rocket::State<Sqlite>,
-    origin: RequestOrigin,
-    token_service: &rocket::State<StatefulTokens>,
-    rate_limiter: &rocket::State<RateLimiter>,
-    i18n: I18n,
-    token: String,
-) -> MyResponse {
-    let rate_limit_id = format!("verify-token-{}", &token);
-    match vks::verify_confirm(db, &i18n, token_service, token) {
-        PublishResponse::Ok { fingerprint, email } => {
-            rate_limiter.action_perform(rate_limit_id);
-            let userid_link = uri!(search(q = &email)).to_string();
-            let context = template::Verify {
-                userid: email,
-                key_fpr: fingerprint,
-                userid_link,
-            };
-
-            MyResponse::ok("upload/publish-result", context, i18n, origin)
-        }
-        PublishResponse::Error(error) => {
-            let error_msg = if rate_limiter.action_check(rate_limit_id) {
-                anyhow!(error)
-            } else {
-                anyhow!(i18n!(
-                    i18n.catalog,
-                    "This address has already been verified."
-                ))
-            };
-            MyResponse::bad_request("400", error_msg, i18n, origin)
-        }
-    }
-}
-
-#[get("/verify/<token>")]
-pub fn verify_confirm_form(origin: RequestOrigin, i18n: I18n, token: String) -> MyResponse {
-    MyResponse::ok(
-        "upload/verification-form",
-        template::VerifyForm { token },
-        i18n,
-        origin,
-    )
 }

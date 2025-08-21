@@ -1,12 +1,8 @@
 use std::fmt;
 
 use std::collections::HashMap;
-use std::str::FromStr;
 use std::time::SystemTime;
 
-use rocket::Data;
-use rocket::http::ContentType;
-use rocket::{get, post};
 use rocket_i18n::I18n;
 use url::percent_encoding::{DEFAULT_ENCODE_SET, utf8_percent_encode};
 
@@ -18,13 +14,9 @@ use hagrid_database::{
 use crate::i18n_helpers::describe_query_error;
 use crate::rate_limiter::RateLimiter;
 
-use crate::tokens;
-
 use crate::mail;
-use crate::web;
 use crate::web::vks::response::EmailStatus;
-use crate::web::vks::response::UploadResponse;
-use crate::web::{MyResponse, RequestOrigin, vks_web};
+use crate::web::{MyResponse, RequestOrigin};
 
 #[derive(Debug)]
 pub enum Hkp {
@@ -71,70 +63,7 @@ impl std::str::FromStr for Hkp {
     }
 }
 
-#[post("/pks/add", format = "multipart/form-data", data = "<data>")]
-pub async fn pks_add_form_data(
-    db: &rocket::State<Sqlite>,
-    tokens_stateless: &rocket::State<tokens::Service>,
-    rate_limiter: &rocket::State<RateLimiter>,
-    i18n: I18n,
-    cont_type: &ContentType,
-    data: Data<'_>,
-) -> MyResponse {
-    match vks_web::process_post_form_data(db, tokens_stateless, rate_limiter, i18n, cont_type, data)
-        .await
-    {
-        Ok(_) => MyResponse::plain("Ok".into()),
-        Err(err) => MyResponse::ise(err),
-    }
-}
-
-#[post(
-    "/pks/add",
-    format = "application/x-www-form-urlencoded",
-    data = "<data>"
-)]
-pub async fn pks_add_form(
-    origin: RequestOrigin,
-    db: &rocket::State<Sqlite>,
-    tokens_stateless: &rocket::State<tokens::Service>,
-    rate_limiter: &rocket::State<RateLimiter>,
-    mail_service: &rocket::State<mail::Service>,
-    i18n: I18n,
-    data: Data<'_>,
-) -> MyResponse {
-    match vks_web::process_post_form(db, tokens_stateless, rate_limiter, &i18n, data).await {
-        Ok(UploadResponse::Ok {
-            is_new_key,
-            key_fpr,
-            primary_uid,
-            token,
-            status,
-            ..
-        }) => {
-            let msg = pks_add_ok(
-                &origin,
-                mail_service,
-                rate_limiter,
-                token,
-                status,
-                is_new_key,
-                key_fpr,
-                primary_uid,
-            );
-            MyResponse::plain(msg)
-        }
-        Ok(_) => {
-            let msg = format!(
-                "Upload successful. Please note that identity information will only be published after verification. See {baseuri}/about/usage#gnupg-upload",
-                baseuri = origin.get_base_uri()
-            );
-            MyResponse::plain(msg)
-        }
-        Err(err) => MyResponse::ise(err),
-    }
-}
-
-fn pks_add_ok(
+pub fn pks_add_ok(
     origin: &RequestOrigin,
     mail_service: &mail::Service,
     rate_limiter: &RateLimiter,
@@ -187,57 +116,7 @@ fn send_welcome_mail(
         .is_ok()
 }
 
-#[get("/pks/lookup?<op>&<search>")]
-pub fn pks_lookup(
-    db: &rocket::State<Sqlite>,
-    i18n: I18n,
-    op: Option<String>,
-    search: Option<String>,
-) -> MyResponse {
-    let search = search.unwrap_or_default();
-    let key = match Hkp::from_str(&search) {
-        Ok(key) => key,
-        Err(_) => return MyResponse::bad_request_plain("Invalid search query!"),
-    };
-    let query = match key {
-        Hkp::Fingerprint { fpr } => Query::ByFingerprint(fpr),
-        Hkp::KeyID { keyid } => Query::ByKeyID(keyid),
-        Hkp::Email { email } => Query::ByEmail(email),
-        Hkp::ShortKeyID { query: _, .. } => {
-            return MyResponse::bad_request_plain(
-                "Search by short key ids is not supported, sorry!",
-            );
-        }
-    };
-
-    if let Some(op) = op {
-        match op.as_str() {
-            "index" => key_to_hkp_index(db, i18n, query),
-            "get" => web::key_to_response_plain(db, i18n, query),
-            "vindex" => MyResponse::not_implemented_plain("vindex not implemented"),
-            s if s.starts_with("x-") => {
-                MyResponse::not_implemented_plain("x-* operations not implemented")
-            }
-            &_ => MyResponse::bad_request_plain("Invalid op parameter!"),
-        }
-    } else {
-        MyResponse::bad_request_plain("op parameter required!")
-    }
-}
-
-#[get("/pks/internal/index/<query_string>")]
-pub fn pks_internal_index(
-    db: &rocket::State<Sqlite>,
-    i18n: I18n,
-    query_string: String,
-) -> MyResponse {
-    match query_string.parse() {
-        Ok(query) => key_to_hkp_index(db, i18n, query),
-        Err(_) => MyResponse::bad_request_plain("Invalid search query!"),
-    }
-}
-
-fn key_to_hkp_index(db: &rocket::State<Sqlite>, i18n: I18n, query: Query) -> MyResponse {
+pub fn key_to_hkp_index(db: &rocket::State<Sqlite>, i18n: I18n, query: Query) -> MyResponse {
     use sequoia_openpgp::policy::StandardPolicy;
     use sequoia_openpgp::types::RevocationStatus;
 
