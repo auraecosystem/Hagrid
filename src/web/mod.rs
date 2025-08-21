@@ -256,7 +256,7 @@ pub mod templates {
     }
 }
 
-pub struct HagridState {
+pub struct ApplicationState {
     /// Assets directory, mounted to /assets, served by hagrid or nginx
     pub assets_dir: PathBuf,
 
@@ -278,7 +278,7 @@ impl<'r> request::FromRequest<'r> for RequestOrigin {
     async fn from_request(
         request: &'r request::Request<'_>,
     ) -> request::Outcome<Self, Self::Error> {
-        let hagrid_state = request.rocket().state::<HagridState>().unwrap();
+        let hagrid_state = request.rocket().state::<ApplicationState>().unwrap();
         let result = match request.headers().get("x-is-onion").next() {
             Some(_) => RequestOrigin::OnionService(hagrid_state.base_uri_onion.clone()),
             None => RequestOrigin::Direct(hagrid_state.base_uri.clone()),
@@ -411,8 +411,8 @@ fn configure_hagrid_state(
     assets_dir: &std::path::Path,
     base_uri: &str,
     base_uri_onion: &str,
-) -> anyhow::Result<HagridState> {
-    Ok(HagridState {
+) -> anyhow::Result<ApplicationState> {
+    Ok(ApplicationState {
         assets_dir: assets_dir.into(),
         base_uri: base_uri.into(),
         base_uri_onion: base_uri_onion.into(),
