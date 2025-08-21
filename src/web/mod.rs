@@ -1,5 +1,4 @@
 use hyperx::header::{Charset, ContentDisposition, DispositionParam, DispositionType};
-use rocket::figment::Figment;
 use rocket::fs::NamedFile;
 use rocket::http::{Header, Status};
 use rocket::outcome::Outcome;
@@ -27,8 +26,6 @@ use crate::template_helpers::TemplateOverrides;
 use crate::tokens;
 
 use hagrid_database::{Database, Query, Sqlite, StatefulTokens, types::Fingerprint};
-
-use std::convert::TryInto;
 
 mod debug_web;
 mod hkp;
@@ -392,6 +389,8 @@ fn errors(
 }
 
 pub fn run() -> Result<(), rocket::Error> {
+    // TODO: expect statement is actually misleading and there could be many other kind of errors,
+    //     apart from configuration ones. So, we have to rework this error handling.
     let rocket = rocket_factory(rocket::build()).expect("Rocket config must succeed");
 
     ::rocket::async_main(async move {
@@ -467,18 +466,31 @@ fn routes() -> Vec<rocket::Route> {
 fn rocket_factory(
     mut rocket: rocket::Rocket<rocket::Build>,
 ) -> anyhow::Result<rocket::Rocket<rocket::Build>> {
-    let figment = rocket.figment();
-    let db_service = configure_db_service(figment)?;
-    let hagrid_state = configure_hagrid_state(figment)?;
-    let stateful_token_service = configure_stateful_token_service(figment)?;
-    let stateless_token_service = configure_stateless_token_service(figment)?;
-    let mail_service = configure_mail_service(figment)?;
-    let rate_limiter = configure_rate_limiter(figment)?;
-    let maintenance_mode = configure_maintenance_mode(figment)?;
-    let localized_template_list = configure_localized_template_list(figment)?;
+    let config = rocket
+        .figment()
+        .extract::<crate::app::config::Configuration>()
+        .expect("Rocket config must succeed");
+    let db_service = configure_db_service(config.keys_internal_dir.as_path())?;
+    let hagrid_state = {
+        let base_uri_onion = config.base_uri_onion();
+        configure_hagrid_state(&config.assets_dir, &config.base_uri, &base_uri_onion)?
+    };
+    let stateful_token_service = configure_stateful_token_service(config.token_dir.as_path())?;
+    let stateless_token_service =
+        configure_stateless_token_service(&config.token_secret, config.token_validity);
+    let mail_service = configure_mail_service(
+        &config.email_template_dir,
+        &config.base_uri,
+        &config.from,
+        config.filemail_into.as_deref(),
+        config.local_smtp,
+    )?;
+    let rate_limiter = configure_rate_limiter(config.mail_rate_limit);
+    let maintenance_mode = configure_maintenance_mode(config.maintenance_file.clone());
+    let localized_template_list = configure_localized_template_list(config.template_dir.as_path())?;
     println!("{:?}", localized_template_list);
 
-    let prometheus = configure_prometheus(figment);
+    let prometheus = configure_prometheus(config.enable_prometheus);
 
     rocket = rocket
         .attach(Template::custom(|engines: &mut Engines| {
@@ -508,85 +520,74 @@ fn rocket_factory(
     Ok(rocket)
 }
 
-fn configure_prometheus(config: &Figment) -> Option<PrometheusMetrics> {
-    if !config.extract_inner("enable_prometheus").unwrap_or(false) {
+fn configure_prometheus(enable_prometheus: bool) -> Option<PrometheusMetrics> {
+    if !enable_prometheus {
         return None;
     }
     let prometheus = PrometheusMetrics::new();
     counters::register_counters(prometheus.registry());
+
     Some(prometheus)
 }
 
-fn configure_db_service(config: &Figment) -> anyhow::Result<Sqlite> {
-    let keys_internal_dir: PathBuf = config.extract_inner("keys_internal_dir")?;
-
+fn configure_db_service(keys_internal_dir: &std::path::Path) -> anyhow::Result<Sqlite> {
     Sqlite::new_file(
-        Sqlite::db_file_path(&keys_internal_dir),
-        Sqlite::log_dir_path(&keys_internal_dir),
+        Sqlite::db_file_path(keys_internal_dir),
+        Sqlite::log_dir_path(keys_internal_dir),
     )
 }
 
-fn configure_hagrid_state(config: &Figment) -> anyhow::Result<HagridState> {
-    let assets_dir: PathBuf = config.extract_inner("assets_dir")?;
-
-    // State
-    let base_uri: String = config.extract_inner("base-URI")?;
-    let base_uri_onion = config
-        .extract_inner::<String>("base-URI-Onion")
-        .unwrap_or_else(|_| base_uri.clone());
+fn configure_hagrid_state(
+    assets_dir: &std::path::Path,
+    base_uri: &str,
+    base_uri_onion: &str,
+) -> anyhow::Result<HagridState> {
     Ok(HagridState {
-        assets_dir,
-        base_uri,
-        base_uri_onion,
+        assets_dir: assets_dir.into(),
+        base_uri: base_uri.into(),
+        base_uri_onion: base_uri_onion.into(),
     })
 }
 
-fn configure_stateful_token_service(config: &Figment) -> anyhow::Result<StatefulTokens> {
-    let token_dir: PathBuf = config.extract_inner("token_dir")?;
+fn configure_stateful_token_service(token_dir: &std::path::Path) -> anyhow::Result<StatefulTokens> {
     StatefulTokens::new(token_dir)
 }
 
-fn configure_stateless_token_service(config: &Figment) -> anyhow::Result<tokens::Service> {
-    let secret: String = config.extract_inner("token_secret")?;
-    let validity: u64 = config.extract_inner("token_validity")?;
-    Ok(tokens::Service::init(&secret, validity))
+fn configure_stateless_token_service(secret: &str, validity: u64) -> tokens::Service {
+    tokens::Service::init(secret, validity)
 }
 
-fn configure_mail_service(config: &Figment) -> anyhow::Result<mail::Service> {
-    // Mail service
-    let email_template_dir: PathBuf = config.extract_inner("email_template_dir")?;
-
-    let base_uri: String = config.extract_inner("base-URI")?;
-    let from: String = config.extract_inner("from")?;
-
-    let filemail_into: Option<PathBuf> = config.extract_inner::<PathBuf>("filemail_into").ok();
-    let local_smtp: Option<bool> = config.extract_inner::<bool>("local_smtp").ok();
-
+fn configure_mail_service(
+    email_template_dir: &std::path::Path,
+    base_uri: &str,
+    from: &str,
+    filemail_into: Option<&std::path::Path>,
+    local_smtp: Option<bool>,
+) -> anyhow::Result<mail::Service> {
     if let Some(path) = filemail_into {
-        mail::Service::filemail(&from, &base_uri, &email_template_dir, &path)
-    } else if local_smtp == Some(true) {
-        mail::Service::localsmtp(&from, &base_uri, &email_template_dir)
+        mail::Service::filemail(from, base_uri, email_template_dir, path)
+    } else if let Some(true) = local_smtp {
+        mail::Service::localsmtp(from, base_uri, email_template_dir)
     } else {
-        mail::Service::sendmail(&from, &base_uri, &email_template_dir)
+        mail::Service::sendmail(from, base_uri, email_template_dir)
     }
 }
 
-fn configure_rate_limiter(config: &Figment) -> anyhow::Result<RateLimiter> {
-    let timeout_secs: i32 = config.extract_inner("mail_rate_limit").unwrap_or(60);
-    let timeout_secs = timeout_secs.try_into()?;
-    Ok(RateLimiter::new(timeout_secs))
+fn configure_rate_limiter(timeout_secs: u64) -> RateLimiter {
+    RateLimiter::new(timeout_secs)
 }
 
-fn configure_localized_template_list(config: &Figment) -> anyhow::Result<TemplateOverrides> {
-    let template_dir: PathBuf = config.extract_inner("template_dir")?;
-    TemplateOverrides::load(&template_dir, "localized")
+fn configure_localized_template_list(
+    template_dir: &std::path::Path,
+) -> anyhow::Result<TemplateOverrides> {
+    TemplateOverrides::load(
+        template_dir,
+        crate::app::config::DEFAULT_LOCALIZED_TEMPLATE_DIR_NAME,
+    )
 }
 
-fn configure_maintenance_mode(config: &Figment) -> anyhow::Result<MaintenanceMode> {
-    let maintenance_file: PathBuf = config
-        .extract_inner("maintenance_file")
-        .unwrap_or_else(|_| PathBuf::from("maintenance"));
-    Ok(MaintenanceMode::new(maintenance_file))
+fn configure_maintenance_mode(maintenance_file: PathBuf) -> MaintenanceMode {
+    MaintenanceMode::new(maintenance_file)
 }
 
 #[cfg(test)]
