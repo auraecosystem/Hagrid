@@ -143,7 +143,7 @@ impl SqliteTransaction {
         }))
     }
 
-    fn tx(&self) -> &Transaction {
+    fn tx(&self) -> &Transaction<'_> {
         self.borrow_dependent()
     }
 }
