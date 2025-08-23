@@ -531,15 +531,16 @@ pub trait Database<'a>: Sync + Send {
     ) -> anyhow::Result<()> {
         let current_link_fpr =
             self.lookup_primary_fingerprint(&Query::ByEmail(unlink_email.clone()));
-        if let Some(current_fpr) = current_link_fpr {
-            if current_fpr != *fpr_primary {
-                self.set_email_unpublished_filter(tx, &current_fpr, |uid| {
-                    Email::try_from(uid)
-                        .map(|email| email != *unlink_email)
-                        .unwrap_or(false)
-                })?;
-            }
+        if let Some(current_fpr) = current_link_fpr
+            && current_fpr != *fpr_primary
+        {
+            self.set_email_unpublished_filter(tx, &current_fpr, |uid| {
+                Email::try_from(uid)
+                    .map(|email| email != *unlink_email)
+                    .unwrap_or(false)
+            })?;
         }
+
         Ok(())
     }
 

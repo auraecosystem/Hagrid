@@ -519,10 +519,10 @@ impl PacketDumper {
                         write!(output, "{}  S2K: ", ii)?;
                         pd.dump_s2k(output, &ii, e.s2k())?;
                         writeln!(output, "{}  Sym. algo: {}", ii, e.algo())?;
-                        if pd.mpis {
-                            if let Ok(ciphertext) = e.ciphertext() {
-                                pd.dump_mpis(output, &ii, &[ciphertext], &["ciphertext"])?;
-                            }
+                        if pd.mpis
+                            && let Ok(ciphertext) = e.ciphertext()
+                        {
+                            pd.dump_mpis(output, &ii, &[ciphertext], &["ciphertext"])?;
                         }
                     }
                 }

@@ -332,10 +332,10 @@ fn symlink(symlink_content: &Path, symlink_name: &Path) -> anyhow::Result<()> {
 }
 
 fn symlink_unlink_with_check(link: &Path, expected: &Path) -> anyhow::Result<()> {
-    if let Ok(target) = read_link(link) {
-        if target == expected {
-            remove_file(link)?;
-        }
+    if let Ok(target) = read_link(link)
+        && target == expected
+    {
+        remove_file(link)?;
     }
 
     Ok(())
@@ -507,15 +507,15 @@ impl<'a> DatabaseTransaction<'a> for FilesystemTransaction<'a> {
         )
         .unwrap();
 
-        if let Ok(target) = read_link(&link_fpr) {
-            if target == expected {
-                remove_file(&link_fpr)?;
-            }
+        if let Ok(target) = read_link(&link_fpr)
+            && target == expected
+        {
+            remove_file(&link_fpr)?;
         }
-        if let Ok(target) = read_link(&link_keyid) {
-            if target == expected {
-                remove_file(link_keyid)?;
-            }
+        if let Ok(target) = read_link(&link_keyid)
+            && target == expected
+        {
+            remove_file(link_keyid)?;
         }
 
         Ok(())
@@ -627,24 +627,24 @@ impl<'a> Database<'a> for Filesystem {
 
         let path_published = self.fingerprint_to_path_published(fpr_target);
 
-        if let Ok(link_fpr_target) = link_fpr.canonicalize() {
-            if !link_fpr_target.ends_with(&path_published) {
-                info!(
-                    "Fingerprint points to different key for {} (expected {:?} to be suffix of {:?})",
-                    fpr, &path_published, &link_fpr_target
-                );
-                return Err(anyhow!(format!("Fingerprint collision for key {}", fpr)));
-            }
+        if let Ok(link_fpr_target) = link_fpr.canonicalize()
+            && !link_fpr_target.ends_with(&path_published)
+        {
+            info!(
+                "Fingerprint points to different key for {} (expected {:?} to be suffix of {:?})",
+                fpr, &path_published, &link_fpr_target
+            );
+            return Err(anyhow!(format!("Fingerprint collision for key {}", fpr)));
         }
 
-        if let Ok(link_keyid_target) = link_keyid.canonicalize() {
-            if !link_keyid_target.ends_with(&path_published) {
-                info!(
-                    "KeyID points to different key for {} (expected {:?} to be suffix of {:?})",
-                    fpr, &path_published, &link_keyid_target
-                );
-                return Err(anyhow!(format!("KeyID collision for key {}", fpr)));
-            }
+        if let Ok(link_keyid_target) = link_keyid.canonicalize()
+            && !link_keyid_target.ends_with(&path_published)
+        {
+            info!(
+                "KeyID points to different key for {} (expected {:?} to be suffix of {:?})",
+                fpr, &path_published, &link_keyid_target
+            );
+            return Err(anyhow!(format!("KeyID collision for key {}", fpr)));
         }
 
         if !link_fpr.exists() || !link_keyid.exists() {
