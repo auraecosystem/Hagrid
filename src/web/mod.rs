@@ -710,6 +710,7 @@ pub mod tests {
     fn upload_no_key() {
         let (_tmpdir, client) = client().unwrap();
         let response = vks_publish_submit_response(&client, b"");
+
         assert_eq!(response.status(), Status::BadRequest);
     }
 
@@ -767,6 +768,7 @@ pub mod tests {
     #[test]
     fn search_invalid() {
         let (_tmpdir, client) = client().unwrap();
+
         check_response(
             &client,
             "/search?q=0x1234abcd",
@@ -795,6 +797,7 @@ pub mod tests {
     #[test]
     fn wkd_policy() {
         let (_tmpdir, client) = client().unwrap();
+
         check_response(
             &client,
             "/.well-known/openpgpkey/example.org/policy",
@@ -806,6 +809,7 @@ pub mod tests {
     /// Asserts that the given URI 404s.
     pub fn check_null_response(client: &Client, uri: &str) {
         let response = client.get(uri).dispatch();
+
         assert_eq!(response.status(), Status::NotFound);
     }
 
