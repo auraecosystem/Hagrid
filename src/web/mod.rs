@@ -3,27 +3,19 @@ use rocket::http::{Header, Status};
 use rocket::outcome::Outcome;
 use rocket::response::{Responder, Response};
 use rocket::{async_trait, request};
-use rocket_dyn_templates::{Engines, Template};
+use rocket_dyn_templates::Template;
 use rocket_i18n::I18n;
-use rocket_prometheus::PrometheusMetrics;
-
-use gettext_macros::{compile_i18n, include_i18n};
 
 use serde::Serialize;
 use util::get_commit_sha;
 
 use std::env;
-use std::path::PathBuf;
 
-use crate::i18n::I18NHelper;
 use crate::i18n_helpers::describe_query_error;
-use crate::mail;
-use crate::rate_limiter::RateLimiter;
 use crate::template_helpers::TemplateOverrides;
-use crate::tokens;
-use crate::{counters, routes};
 
-use hagrid_database::{Database, Query, Sqlite, StatefulTokens, types::Fingerprint};
+use crate::app::state::ApplicationState;
+use hagrid_database::{Database, Query, Sqlite, types::Fingerprint};
 
 pub mod hkp;
 pub mod maintenance;
@@ -32,8 +24,6 @@ pub mod util;
 pub mod vks;
 pub mod vks_api;
 pub mod vks_web;
-
-use crate::web::maintenance::MaintenanceMode;
 
 pub struct HagridTemplate(&'static str, serde_json::Value, I18n, RequestOrigin);
 
@@ -256,15 +246,6 @@ pub mod templates {
     }
 }
 
-pub struct ApplicationState {
-    /// Assets directory, mounted to /assets, served by hagrid or nginx
-    pub assets_dir: PathBuf,
-
-    /// XXX
-    base_uri: String,
-    base_uri_onion: String,
-}
-
 #[derive(Debug)]
 pub enum RequestOrigin {
     Direct(String),
@@ -278,10 +259,10 @@ impl<'r> request::FromRequest<'r> for RequestOrigin {
     async fn from_request(
         request: &'r request::Request<'_>,
     ) -> request::Outcome<Self, Self::Error> {
-        let hagrid_state = request.rocket().state::<ApplicationState>().unwrap();
+        let state = request.rocket().state::<ApplicationState>().unwrap();
         let result = match request.headers().get("x-is-onion").next() {
-            Some(_) => RequestOrigin::OnionService(hagrid_state.base_uri_onion.clone()),
-            None => RequestOrigin::Direct(hagrid_state.base_uri.clone()),
+            Some(_) => RequestOrigin::OnionService(state.base_uri_onion.clone()),
+            None => RequestOrigin::Direct(state.base_uri.clone()),
         };
         Outcome::Success(result)
     }
@@ -313,153 +294,6 @@ pub fn key_to_response_plain(db: &rocket::State<Sqlite>, i18n: I18n, query: Quer
     }
 }
 
-pub fn run() -> Result<(), rocket::Error> {
-    // TODO: expect statement is actually misleading and there could be many other kind of errors,
-    //     apart from configuration ones. So, we have to rework this error handling.
-    let rocket = rocket_factory(rocket::build()).expect("Rocket config must succeed");
-
-    ::rocket::async_main(async move {
-        let _rocket = rocket.ignite().await?.launch().await?;
-
-        Ok(())
-    })
-}
-
-compile_i18n!();
-
-// The include_i18n macro must be called after compile_i18n, which must be called after i18n macros
-// *in compilation order*. We use a helper function here to make this order consistent.
-pub fn get_i18n() -> Vec<(&'static str, gettext::Catalog)> {
-    include_i18n!()
-}
-
-fn rocket_factory(
-    mut rocket: rocket::Rocket<rocket::Build>,
-) -> anyhow::Result<rocket::Rocket<rocket::Build>> {
-    let config = rocket
-        .figment()
-        .extract::<crate::app::config::Configuration>()
-        .expect("Rocket config must succeed");
-    let db_service = configure_db_service(config.keys_internal_dir.as_path())?;
-    let hagrid_state = {
-        let base_uri_onion = config.base_uri_onion();
-        configure_hagrid_state(&config.assets_dir, &config.base_uri, &base_uri_onion)?
-    };
-    let stateful_token_service = configure_stateful_token_service(config.token_dir.as_path())?;
-    let stateless_token_service =
-        configure_stateless_token_service(&config.token_secret, config.token_validity);
-    let mail_service = configure_mail_service(
-        &config.email_template_dir,
-        &config.base_uri,
-        &config.from,
-        config.filemail_into.as_deref(),
-        config.local_smtp,
-    )?;
-    let rate_limiter = configure_rate_limiter(config.mail_rate_limit);
-    let maintenance_mode = configure_maintenance_mode(config.maintenance_file.clone());
-    let localized_template_list = configure_localized_template_list(config.template_dir.as_path())?;
-    println!("{:?}", localized_template_list);
-
-    let prometheus = configure_prometheus(config.enable_prometheus);
-
-    rocket = rocket
-        .attach(Template::custom(|engines: &mut Engines| {
-            let i18ns = get_i18n();
-            let i18n_helper = I18NHelper::new(i18ns);
-            engines
-                .handlebars
-                .register_helper("text", Box::new(i18n_helper));
-        }))
-        .attach(maintenance_mode)
-        .manage(get_i18n())
-        .manage(hagrid_state)
-        .manage(stateless_token_service)
-        .manage(stateful_token_service)
-        .manage(mail_service)
-        .manage(db_service)
-        .manage(rate_limiter)
-        .manage(localized_template_list)
-        .mount("/", routes::routes());
-
-    if let Some(prometheus) = prometheus {
-        rocket = rocket
-            .attach(prometheus.clone())
-            .mount("/metrics", prometheus);
-    }
-
-    Ok(rocket)
-}
-
-fn configure_prometheus(enable_prometheus: bool) -> Option<PrometheusMetrics> {
-    if !enable_prometheus {
-        return None;
-    }
-    let prometheus = PrometheusMetrics::new();
-    counters::register_counters(prometheus.registry());
-
-    Some(prometheus)
-}
-
-fn configure_db_service(keys_internal_dir: &std::path::Path) -> anyhow::Result<Sqlite> {
-    Sqlite::new_file(
-        Sqlite::db_file_path(keys_internal_dir),
-        Sqlite::log_dir_path(keys_internal_dir),
-    )
-}
-
-fn configure_hagrid_state(
-    assets_dir: &std::path::Path,
-    base_uri: &str,
-    base_uri_onion: &str,
-) -> anyhow::Result<ApplicationState> {
-    Ok(ApplicationState {
-        assets_dir: assets_dir.into(),
-        base_uri: base_uri.into(),
-        base_uri_onion: base_uri_onion.into(),
-    })
-}
-
-fn configure_stateful_token_service(token_dir: &std::path::Path) -> anyhow::Result<StatefulTokens> {
-    StatefulTokens::new(token_dir)
-}
-
-fn configure_stateless_token_service(secret: &str, validity: u64) -> tokens::Service {
-    tokens::Service::init(secret, validity)
-}
-
-fn configure_mail_service(
-    email_template_dir: &std::path::Path,
-    base_uri: &str,
-    from: &str,
-    filemail_into: Option<&std::path::Path>,
-    local_smtp: Option<bool>,
-) -> anyhow::Result<mail::Service> {
-    if let Some(path) = filemail_into {
-        mail::Service::filemail(from, base_uri, email_template_dir, path)
-    } else if let Some(true) = local_smtp {
-        mail::Service::localsmtp(from, base_uri, email_template_dir)
-    } else {
-        mail::Service::sendmail(from, base_uri, email_template_dir)
-    }
-}
-
-fn configure_rate_limiter(timeout_secs: u64) -> RateLimiter {
-    RateLimiter::new(timeout_secs)
-}
-
-fn configure_localized_template_list(
-    template_dir: &std::path::Path,
-) -> anyhow::Result<TemplateOverrides> {
-    TemplateOverrides::load(
-        template_dir,
-        crate::app::config::DEFAULT_LOCALIZED_TEMPLATE_DIR_NAME,
-    )
-}
-
-fn configure_maintenance_mode(maintenance_file: PathBuf) -> MaintenanceMode {
-    MaintenanceMode::new(maintenance_file)
-}
-
 #[cfg(test)]
 pub mod tests {
     use regex;
@@ -470,7 +304,7 @@ pub mod tests {
     use std::fs;
     use std::fs::File;
     use std::io::Write;
-    use std::path::Path;
+    use std::path::{Path, PathBuf};
     use tempfile::{TempDir, tempdir};
 
     use sequoia_openpgp::Cert;
@@ -480,9 +314,9 @@ pub mod tests {
 
     use std::time::SystemTime;
 
-    use mail::pop_mail;
-
     use super::*;
+    use crate::app::configure_rocket;
+    use crate::mail::pop_mail;
 
     /// Fake base URI to use in tests.
     const BASE_URI: &str = "http://local.connection";
@@ -566,9 +400,15 @@ pub mod tests {
         Ok((root, config))
     }
 
-    pub fn client() -> anyhow::Result<(TempDir, Client)> {
+    fn rocket() -> anyhow::Result<(TempDir, rocket::Rocket<rocket::Build>)> {
         let (tmpdir, config) = configuration()?;
-        let rocket = rocket_factory(rocket::custom(config))?;
+
+        Ok((tmpdir, configure_rocket(rocket::custom(config))))
+    }
+
+    pub fn client() -> anyhow::Result<(TempDir, Client)> {
+        let (tmpdir, rocket) = rocket()?;
+
         Ok((tmpdir, Client::untracked(rocket)?))
     }
 
@@ -579,9 +419,7 @@ pub mod tests {
 
     #[test]
     fn about_translation() {
-        let (_tmpdir, config) = configuration().unwrap();
-        let rocket = rocket_factory(rocket::custom(config)).unwrap();
-        let client = Client::untracked(rocket).expect("valid rocket instance");
+        let (_tmpdir, client) = client().expect("valid rocket instance");
 
         // Check that we see the landing page.
         let response = client
@@ -596,9 +434,7 @@ pub mod tests {
 
     #[test]
     fn basics() {
-        let (_tmpdir, config) = configuration().unwrap();
-        let rocket = rocket_factory(rocket::custom(config)).unwrap();
-        let client = Client::untracked(rocket).expect("valid rocket instance");
+        let (_tmpdir, client) = client().expect("valid rocket instance");
 
         // Check that we see the landing page.
         let response = client.get("/").dispatch();
@@ -779,10 +615,7 @@ pub mod tests {
 
     #[test]
     fn upload_two() {
-        let (_tmpdir, config) = configuration().unwrap();
-
-        let rocket = rocket_factory(rocket::custom(config)).unwrap();
-        let client = Client::untracked(rocket).expect("valid rocket instance");
+        let (_tmpdir, client) = client().expect("valid rocket instance");
 
         // Generate two keys and upload them.
         let tpk_0 = build_cert("foo@invalid.example.com");
@@ -810,11 +643,8 @@ pub mod tests {
 
     #[test]
     fn upload_verify_two() {
-        let (tmpdir, config) = configuration().unwrap();
+        let (tmpdir, client) = client().expect("valid rocket instance");
         let filemail_into = tmpdir.path().join("filemail");
-
-        let rocket = rocket_factory(rocket::custom(config)).unwrap();
-        let client = Client::untracked(rocket).expect("valid rocket instance");
 
         // Generate two keys and upload them.
         let tpk_1 = build_cert("foo@invalid.example.com");

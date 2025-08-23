@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use rocket_dyn_templates::handlebars::Handlebars;
 
 use crate::i18n::I18NHelper;
-use crate::web::get_i18n;
+use crate::i18n::get_i18n;
 
 #[derive(Debug)]
 pub struct TemplateOverrides(String, HashSet<String>);

@@ -2,6 +2,7 @@ use rocket_dyn_templates::handlebars::{
     Context, Handlebars, Helper, HelperDef, HelperResult, Output, RenderContext, RenderError,
 };
 
+use gettext_macros::include_i18n;
 use std::io;
 
 pub struct I18NHelper {
@@ -100,4 +101,10 @@ impl HelperDef for I18NHelper {
         }
         Ok(())
     }
+}
+
+// The include_i18n macro must be called after compile_i18n, which must be called after i18n macros
+// *in compilation order*. We use a helper function here to make this order consistent.
+pub fn get_i18n() -> Vec<(&'static str, gettext::Catalog)> {
+    include_i18n!()
 }

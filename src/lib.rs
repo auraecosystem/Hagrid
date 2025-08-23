@@ -9,6 +9,7 @@ mod dump;
 mod gettext_strings;
 mod i18n;
 mod i18n_helpers;
+mod initializers;
 mod mail;
 mod rate_limiter;
 mod routes;

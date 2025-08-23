@@ -1,4 +1,4 @@
-use crate::web::ApplicationState;
+use crate::app::state::ApplicationState;
 use rocket::fs::NamedFile;
 use rocket_codegen::get;
 use std::path::PathBuf;

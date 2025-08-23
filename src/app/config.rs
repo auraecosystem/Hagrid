@@ -1,9 +1,16 @@
+use rocket::figment::Figment;
 use rocket::serde::Deserialize;
 use std::path::PathBuf;
 
 pub const DEFAULT_MAIL_RATE_LIMIT: u64 = 60; // in seconds
 pub const DEFAULT_MAINTENANCE_FILE_NAME: &str = "maintenance";
 pub const DEFAULT_LOCALIZED_TEMPLATE_DIR_NAME: &str = "localized";
+
+pub fn load(figment: &Figment) -> Configuration {
+    figment
+        .extract::<Configuration>()
+        .expect("Rocket config must succeed")
+}
 
 #[derive(Deserialize)]
 #[serde(crate = "rocket::serde")]
@@ -41,10 +48,10 @@ pub struct Configuration {
 }
 
 impl Configuration {
-    pub fn base_uri_onion(&self) -> String {
+    pub fn base_uri_onion(&self) -> &str {
         self.base_uri_onion
-            .clone()
-            .unwrap_or_else(|| self.base_uri.clone())
+            .as_deref()
+            .unwrap_or_else(|| &self.base_uri)
     }
 
     pub fn default_mail_rate_limit() -> u64 {
