@@ -1,5 +1,5 @@
 build, test and lint:
-    image: "rust:1.86-bookworm"
+    image: "rust:1.89-bookworm"
     interruptible: true
     script:
         - apt update -qy
