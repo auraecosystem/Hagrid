@@ -1,6 +1,12 @@
 #![recursion_limit = "1024"]
 
-use gettext_macros::init_i18n;
+#[cfg(debug_assertions)]
+gettext_macros::init_i18n!("hagrid", en, de, ja);
+
+#[cfg(not(debug_assertions))]
+gettext_macros::init_i18n!(
+    "hagrid", en, de, fr, it, ja, nb, pl, tr, zh_Hans, ko, nl, ru, ar, sv, es, ro
+);
 
 mod anonymize_utils;
 pub mod app;
@@ -18,10 +24,10 @@ mod template_helpers;
 mod tokens;
 mod web;
 
-#[cfg(debug_assertions)]
-init_i18n!("hagrid", en, de, ja);
+gettext_macros::compile_i18n!();
 
-#[cfg(not(debug_assertions))]
-init_i18n!(
-    "hagrid", en, de, fr, it, ja, nb, pl, tr, zh_Hans, ko, nl, ru, ar, sv, es, ro
-);
+// The include_i18n macro must be called after compile_i18n, which must be called after i18n macros
+// *in compilation order*. We use a helper function here to make this order consistent.
+pub fn get_i18n() -> Vec<(&'static str, gettext::Catalog)> {
+    gettext_macros::include_i18n!()
+}

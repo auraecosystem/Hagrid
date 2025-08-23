@@ -300,7 +300,7 @@ pub fn pop_mail(dir: &Path) -> anyhow::Result<Option<String>> {
 
 #[cfg(test)]
 mod test {
-    use crate::i18n::get_i18n;
+    use crate::get_i18n;
 
     use super::*;
     use std::str::FromStr;
