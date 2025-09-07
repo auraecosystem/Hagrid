@@ -319,8 +319,12 @@ pub mod tests {
     use rstest::rstest;
     use std::time::SystemTime;
 
+    use common::*;
+
     pub mod common {
         use rstest::fixture;
+        use sequoia_openpgp::Cert;
+        use sequoia_openpgp::cert::CertBuilder;
 
         /// Fake base URI to use in tests.
         #[fixture]
@@ -332,20 +336,32 @@ pub mod tests {
         pub fn base_uri_onion() -> &'static str {
             "http://local.connection.onion"
         }
+
+        #[fixture]
+        pub fn cert_name() -> &'static str {
+            "foo@invalid.example.com"
+        }
+
+        #[fixture]
+        pub fn alt_cert_name() -> &'static str {
+            "bar@invalid.example.com"
+        }
+
+        #[fixture]
+        pub fn cert<'a>(cert_name: &'a str) -> (&'a str, Cert) {
+            let (tpk, _) = CertBuilder::new()
+                .add_signing_subkey()
+                .add_transport_encryption_subkey()
+                .add_userid(cert_name)
+                .generate()
+                .unwrap();
+
+            (cert_name, tpk)
+        }
     }
 
     const BASE_URI: &str = "http://local.connection";
     const BASE_URI_ONION: &str = "http://local.connection.onion";
-
-    pub fn build_cert(name: &str) -> Cert {
-        let (tpk, _) = CertBuilder::new()
-            .add_signing_subkey()
-            .add_transport_encryption_subkey()
-            .add_userid(name)
-            .generate()
-            .unwrap();
-        tpk
-    }
 
     /// Creates a configuration and empty state dir for testing purposes.
     ///
@@ -553,20 +569,22 @@ pub mod tests {
     }
 
     #[rstest]
-    fn upload_verify_single(base_uri: &str, base_uri_onion: &str) {
+    fn upload_verify_single(
+        base_uri: &str,
+        base_uri_onion: &str,
+        #[from(cert)] (cert_name, tpk): (&str, Cert),
+    ) {
         let (tmpdir, client) = client().unwrap();
         let filemail_into = tmpdir.path().join("filemail");
 
-        // Generate a key and upload it.
-        let tpk = build_cert("foo@invalid.example.com");
-
+        // Upload generated key.
         let mut tpk_serialized = Vec::new();
         tpk.serialize(&mut tpk_serialized).unwrap();
         let token = vks_publish_submit_get_token(&client, &tpk_serialized);
 
         // Prior to email confirmation, we should not be able to look
         // it up by email address.
-        check_null_responses_by_email(&client, "foo@invalid.example.com");
+        check_null_responses_by_email(&client, cert_name);
 
         // And check that we can get it back via the machine readable
         // interface.
@@ -576,37 +594,26 @@ pub mod tests {
         check_hr_responses_by_fingerprint(&client, &tpk, 0, base_uri);
 
         // Check the verification link
-        check_verify_link(&client, &token, "foo@invalid.example.com", "");
+        check_verify_link(&client, &token, cert_name, "");
 
         // Now check for the verification mail.
         check_mails_and_verify_email(&client, filemail_into.as_path());
 
         // Now lookups using the mail address should work.
-        check_responses_by_email(
-            &client,
-            "foo@invalid.example.com",
-            &tpk,
-            1,
-            base_uri,
-            base_uri_onion,
-        );
+        check_responses_by_email(&client, cert_name, &tpk, 1, base_uri, base_uri_onion);
 
         // And check that we can see the human-readable result page.
         check_hr_responses_by_fingerprint(&client, &tpk, 1, base_uri);
 
         // Request deletion of the binding.
-        vks_manage(&client, "foo@invalid.example.com");
+        vks_manage(&client, cert_name);
 
         // Confirm deletion.
-        check_mails_and_confirm_deletion(
-            &client,
-            filemail_into.as_path(),
-            "foo@invalid.example.com",
-        );
+        check_mails_and_confirm_deletion(&client, filemail_into.as_path(), cert_name);
 
         // Now, we should no longer be able to look it up by email
         // address.
-        check_null_responses_by_email(&client, "foo@invalid.example.com");
+        check_null_responses_by_email(&client, cert_name);
 
         // But lookup by fingerprint should still work.
         check_mr_responses_by_fingerprint(&client, &tpk, 0);
@@ -618,31 +625,32 @@ pub mod tests {
     }
 
     #[rstest]
-    fn upload_verify_lang() {
+    fn upload_verify_lang(#[from(cert)] (cert_name, tpk): (&str, Cert)) {
         let (tmpdir, client) = client().unwrap();
         let filemail_into = tmpdir.path().join("filemail");
 
-        // Generate a key and upload it.
-        let tpk = build_cert("foo@invalid.example.com");
-
+        // Upload it generated key.
         let mut tpk_serialized = Vec::new();
         tpk.serialize(&mut tpk_serialized).unwrap();
         let token = vks_publish_submit_get_token(&client, &tpk_serialized);
 
-        check_verify_link(&client, &token, "foo@invalid.example.com", "de");
+        check_verify_link(&client, &token, cert_name, "de");
         let mail_content = pop_mail(&filemail_into).unwrap().unwrap();
         assert!(mail_content.contains("Dies ist eine automatisierte Nachricht"));
         assert!(mail_content.contains("Subject: =?utf-8?b?QmVzdMOkdGlnZQ==?= foo@invalid.example.com \n =?utf-8?b?ZsO8cg==?= deinen =?utf-8?b?U2NobMO8c3NlbA==?= auf \n local.connection"));
     }
 
     #[rstest]
-    fn upload_two(base_uri: &str) {
+    fn upload_two(
+        base_uri: &str,
+        #[from(cert)] (cert_name_0, tpk_0): (&str, Cert),
+        #[with(alt_cert_name())]
+        #[from(cert)]
+        (cert_name_1, tpk_1): (&str, Cert),
+    ) {
         let (_tmpdir, client) = client().expect("valid rocket instance");
 
-        // Generate two keys and upload them.
-        let tpk_0 = build_cert("foo@invalid.example.com");
-        let tpk_1 = build_cert("bar@invalid.example.com");
-
+        // Upload generated keys.
         let mut tpk_serialized = Vec::new();
         tpk_0.serialize(&mut tpk_serialized).unwrap();
         tpk_1.serialize(&mut tpk_serialized).unwrap();
@@ -650,8 +658,8 @@ pub mod tests {
 
         // Prior to email confirmation, we should not be able to look
         // them up by email address.
-        check_null_responses_by_email(&client, "foo@invalid.example.com");
-        check_null_responses_by_email(&client, "bar@invalid.example.com");
+        check_null_responses_by_email(&client, cert_name_0);
+        check_null_responses_by_email(&client, cert_name_1);
 
         // And check that we can get them back via the machine readable
         // interface.
@@ -664,14 +672,18 @@ pub mod tests {
     }
 
     #[rstest]
-    fn upload_verify_two(base_uri: &str, base_uri_onion: &str) {
+    fn upload_verify_two(
+        base_uri: &str,
+        base_uri_onion: &str,
+        #[from(cert)] (cert_name_1, tpk_1): (&str, Cert),
+        #[with(alt_cert_name())]
+        #[from(cert)]
+        (cert_name_2, tpk_2): (&str, Cert),
+    ) {
         let (tmpdir, client) = client().expect("valid rocket instance");
         let filemail_into = tmpdir.path().join("filemail");
 
-        // Generate two keys and upload them.
-        let tpk_1 = build_cert("foo@invalid.example.com");
-        let tpk_2 = build_cert("bar@invalid.example.com");
-
+        // Upload generated keys.
         let mut tpk_serialized_1 = Vec::new();
         tpk_1.serialize(&mut tpk_serialized_1).unwrap();
         let token_1 = vks_publish_submit_get_token(&client, &tpk_serialized_1);
@@ -682,8 +694,8 @@ pub mod tests {
 
         // Prior to email confirmation, we should not be able to look
         // them up by email address.
-        check_null_responses_by_email(&client, "foo@invalid.example.com");
-        check_null_responses_by_email(&client, "bar@invalid.example.com");
+        check_null_responses_by_email(&client, cert_name_1);
+        check_null_responses_by_email(&client, cert_name_2);
 
         // And check that we can get them back via the machine readable
         // interface.
@@ -695,41 +707,27 @@ pub mod tests {
         check_hr_responses_by_fingerprint(&client, &tpk_2, 0, base_uri);
 
         // Check the verification link
-        check_verify_link(&client, &token_1, "foo@invalid.example.com", "");
-        check_verify_link_json(&client, &token_2, "bar@invalid.example.com");
+        check_verify_link(&client, &token_1, cert_name_1, "");
+        check_verify_link_json(&client, &token_2, cert_name_2);
 
         // Now check for the verification mails.
         check_mails_and_verify_email(&client, &filemail_into);
         check_mails_and_verify_email(&client, &filemail_into);
 
         // Now lookups using the mail address should work.
-        check_responses_by_email(
-            &client,
-            "foo@invalid.example.com",
-            &tpk_1,
-            1,
-            base_uri,
-            base_uri_onion,
-        );
-        check_responses_by_email(
-            &client,
-            "bar@invalid.example.com",
-            &tpk_2,
-            1,
-            base_uri,
-            base_uri_onion,
-        );
+        check_responses_by_email(&client, cert_name_1, &tpk_1, 1, base_uri, base_uri_onion);
+        check_responses_by_email(&client, cert_name_2, &tpk_2, 1, base_uri, base_uri_onion);
 
         // Request deletion of the bindings.
-        vks_manage(&client, "foo@invalid.example.com");
-        check_mails_and_confirm_deletion(&client, &filemail_into, "foo@invalid.example.com");
-        vks_manage(&client, "bar@invalid.example.com");
-        check_mails_and_confirm_deletion(&client, &filemail_into, "bar@invalid.example.com");
+        vks_manage(&client, cert_name_1);
+        check_mails_and_confirm_deletion(&client, &filemail_into, cert_name_1);
+        vks_manage(&client, cert_name_2);
+        check_mails_and_confirm_deletion(&client, &filemail_into, cert_name_2);
 
         // Now, we should no longer be able to look it up by email
         // address.
-        check_null_responses_by_email(&client, "foo@invalid.example.com");
-        check_null_responses_by_email(&client, "bar@invalid.example.com");
+        check_null_responses_by_email(&client, cert_name_1);
+        check_null_responses_by_email(&client, cert_name_2);
 
         // But lookup by fingerprint should still work.
         check_mr_responses_by_fingerprint(&client, &tpk_1, 0);
@@ -751,13 +749,11 @@ pub mod tests {
     }
 
     #[rstest]
-    fn upload_verify_onion(base_uri_onion: &str) {
+    fn upload_verify_onion(base_uri_onion: &str, #[from(cert)] (cert_name, tpk): (&str, Cert)) {
         let (tmpdir, client) = client().unwrap();
         let filemail_into = tmpdir.path().join("filemail");
 
-        // Generate a key and upload it.
-        let tpk = build_cert("foo@invalid.example.com");
-
+        // Upload generated key.
         let mut tpk_serialized = Vec::new();
         tpk.serialize(&mut tpk_serialized).unwrap();
         let token = vks_publish_submit_get_token(&client, &tpk_serialized);
@@ -765,7 +761,7 @@ pub mod tests {
         // Check the verification link
         let encoded = ::url::form_urlencoded::Serializer::new(String::new())
             .append_pair("token", &token)
-            .append_pair("address", "foo@invalid.example.com")
+            .append_pair("address", cert_name)
             .finish();
 
         let response = client
@@ -787,10 +783,8 @@ pub mod tests {
     }
 
     #[rstest]
-    fn upload_curl_shortcut() {
+    fn upload_curl_shortcut(#[from(cert)] (cert_name, tpk): (&str, Cert)) {
         let (_tmpdir, client) = client().unwrap();
-
-        let tpk = build_cert("foo@invalid.example.com");
 
         let mut tpk_serialized = Vec::new();
         tpk.serialize(&mut tpk_serialized).unwrap();
@@ -798,7 +792,7 @@ pub mod tests {
         let _token = vks_publish_shortcut_get_token(&client, &tpk_serialized);
 
         check_mr_responses_by_fingerprint(&client, &tpk, 0);
-        check_null_responses_by_email(&client, "foo@invalid.example.com");
+        check_null_responses_by_email(&client, cert_name);
     }
 
     #[rstest]

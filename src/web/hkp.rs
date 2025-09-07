@@ -188,21 +188,19 @@ mod tests {
     use rocket::http::ContentType;
     use rocket::http::Status;
 
+    use sequoia_openpgp::Cert;
     use sequoia_openpgp::serialize::Serialize;
 
     use crate::mail::pop_mail;
     use crate::web::tests::*;
 
     #[rstest]
-    fn hkp(base_uri: &str) {
+    fn hkp(base_uri: &str, #[from(cert)] (cert_name, tpk): (&str, Cert)) {
         let (tmpdir, client) = client().unwrap();
         let filemail_into = tmpdir.path().join("filemail");
 
         // eprintln!("LEAKING: {:?}", tmpdir);
         // ::std::mem::forget(tmpdir);
-
-        // Generate a key and upload it.
-        let tpk = build_cert("foo@invalid.example.com");
 
         // Prepare to /pks/add
         let mut armored = Vec::new();
@@ -246,7 +244,7 @@ mod tests {
         assert!(upload_mail.is_none());
 
         // We should not be able to look it up by email address.
-        check_null_responses_by_email(&client, "foo@invalid.example.com");
+        check_null_responses_by_email(&client, cert_name);
 
         // And check that we can get it back via the machine readable
         // interface.
@@ -270,13 +268,15 @@ mod tests {
     }
 
     #[rstest]
-    fn hkp_add_two(base_uri: &str) {
+    fn hkp_add_two(
+        base_uri: &str,
+        #[from(cert)] (cert_name_0, tpk_0): (&str, Cert),
+        #[with(alt_cert_name())]
+        #[from(cert)]
+        (cert_name_1, tpk_1): (&str, Cert),
+    ) {
         let (tmpdir, client) = client().unwrap();
         let filemail_into = tmpdir.path().join("filemail");
-
-        // Generate two keys and upload them.
-        let tpk_0 = build_cert("foo@invalid.example.com");
-        let tpk_1 = build_cert("bar@invalid.example.com");
 
         // Prepare to /pks/add
         let mut armored_first = Vec::new();
