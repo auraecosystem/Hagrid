@@ -182,21 +182,25 @@ pub fn key_to_hkp_index(db: &rocket::State<Sqlite>, i18n: I18n, query: Query) ->
 
 #[cfg(test)]
 mod tests {
-    use super::super::tests::common::*;
+    use super::super::tests::*;
+    use ::rocket::local::blocking::Client;
     use rstest::rstest;
 
-    use rocket::http::ContentType;
-    use rocket::http::Status;
-
-    use sequoia_openpgp::Cert;
-    use sequoia_openpgp::serialize::Serialize;
+    use ::rocket::http::ContentType;
+    use ::rocket::http::Status;
 
     use crate::mail::pop_mail;
-    use crate::web::tests::*;
+    use crate::web::tests::common::*;
+    use sequoia_openpgp::Cert;
+    use sequoia_openpgp::serialize::Serialize;
+    use tempfile::TempDir;
 
     #[rstest]
-    fn hkp(base_uri: &str, #[from(cert)] (cert_name, tpk): (&str, Cert)) {
-        let (tmpdir, client) = client().unwrap();
+    fn hkp(
+        base_uri: &str,
+        #[from(cert)] (cert_name, tpk): (&str, Cert),
+        #[from(client)] (tmpdir, client): (TempDir, Client),
+    ) {
         let filemail_into = tmpdir.path().join("filemail");
 
         // eprintln!("LEAKING: {:?}", tmpdir);
@@ -270,12 +274,12 @@ mod tests {
     #[rstest]
     fn hkp_add_two(
         base_uri: &str,
-        #[from(cert)] (cert_name_0, tpk_0): (&str, Cert),
+        #[from(cert)] (_, tpk_0): (&str, Cert),
         #[with(alt_cert_name())]
         #[from(cert)]
-        (cert_name_1, tpk_1): (&str, Cert),
+        (_, tpk_1): (&str, Cert),
+        #[from(client)] (tmpdir, client): (TempDir, Client),
     ) {
-        let (tmpdir, client) = client().unwrap();
         let filemail_into = tmpdir.path().join("filemail");
 
         // Prepare to /pks/add

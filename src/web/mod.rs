@@ -296,35 +296,36 @@ pub fn key_to_response_plain(db: &rocket::State<Sqlite>, i18n: I18n, query: Quer
 
 #[cfg(test)]
 pub mod tests {
+    use ::rocket::http::ContentType;
+    use ::rocket::http::Header;
+    use ::rocket::http::Status;
+    use ::rocket::local::blocking::{Client, LocalResponse};
     use regex;
-    use rocket::http::ContentType;
-    use rocket::http::Header;
-    use rocket::http::Status;
-    use rocket::local::blocking::{Client, LocalResponse};
     use std::fs;
     use std::fs::File;
     use std::io::Write;
-    use std::path::{Path, PathBuf};
-    use tempfile::{TempDir, tempdir};
+    use std::path::Path;
+    use tempfile::TempDir;
 
     use sequoia_openpgp::Cert;
-    use sequoia_openpgp::cert::CertBuilder;
     use sequoia_openpgp::parse::Parse;
     use sequoia_openpgp::serialize::Serialize;
 
     use super::*;
-    use crate::app::configure_rocket;
     use crate::mail::pop_mail;
-    use crate::web::tests::common::{base_uri, base_uri_onion};
     use rstest::rstest;
     use std::time::SystemTime;
 
     use common::*;
 
     pub mod common {
+        use crate::app::configure_rocket;
+        use ::rocket::local::blocking::Client;
         use rstest::fixture;
         use sequoia_openpgp::Cert;
         use sequoia_openpgp::cert::CertBuilder;
+        use std::path::PathBuf;
+        use tempfile::{TempDir, tempdir};
 
         /// Fake base URI to use in tests.
         #[fixture]
@@ -358,100 +359,107 @@ pub mod tests {
 
             (cert_name, tpk)
         }
+
+        /// Creates a configuration and empty state dir for testing purposes.
+        ///
+        /// Note that you need to keep the returned TempDir alive for the
+        /// duration of your test.  To debug the test, mem::forget it to
+        /// prevent cleanup.
+        #[fixture]
+        pub fn configuration(
+            base_uri: &str,
+            base_uri_onion: &str,
+        ) -> (TempDir, ::rocket::figment::Figment) {
+            let root = tempdir().expect("valid temporary directory for configuration");
+
+            let filemail = root.path().join("filemail");
+            ::std::fs::create_dir_all(&filemail).expect("valid temporary directory for filemail");
+
+            let base_dir: PathBuf = root.path().into();
+
+            let config = ::rocket::Config::figment()
+                .select("staging")
+                .merge(("root", root.path()))
+                .merge((
+                    "template_dir",
+                    ::std::env::current_dir()
+                        .unwrap()
+                        .join("dist/templates")
+                        .to_str()
+                        .unwrap(),
+                ))
+                .merge((
+                    "email_template_dir",
+                    ::std::env::current_dir()
+                        .unwrap()
+                        .join("dist/email-templates")
+                        .to_str()
+                        .unwrap(),
+                ))
+                .merge((
+                    "assets_dir",
+                    ::std::env::current_dir()
+                        .unwrap()
+                        .join("dist/assets")
+                        .to_str()
+                        .unwrap(),
+                ))
+                .merge((
+                    "keys_internal_dir",
+                    base_dir.join("keys_internal").to_str().unwrap(),
+                ))
+                .merge((
+                    "keys_external_dir",
+                    base_dir.join("keys_external").to_str().unwrap(),
+                ))
+                .merge(("tmp_dir", base_dir.join("tmp").to_str().unwrap()))
+                .merge(("token_dir", base_dir.join("tokens").to_str().unwrap()))
+                .merge((
+                    "maintenance_file",
+                    base_dir.join("maintenance").to_str().unwrap(),
+                ))
+                .merge(("base-URI", base_uri))
+                .merge(("base-URI-Onion", base_uri_onion))
+                .merge(("from", "from@example.com"))
+                .merge(("token_secret", "hagrid"))
+                .merge(("token_validity", 3600u64))
+                .merge((
+                    "filemail_into",
+                    filemail
+                        .into_os_string()
+                        .into_string()
+                        .expect("path is valid UTF8"),
+                ));
+
+            (root, config)
+        }
+
+        #[fixture]
+        pub fn rocket(
+            #[from(configuration)] (tmpdir, config): (TempDir, ::rocket::figment::Figment),
+        ) -> (TempDir, ::rocket::Rocket<::rocket::Build>) {
+            (tmpdir, configure_rocket(::rocket::custom(config)))
+        }
+
+        #[fixture]
+        pub fn client(
+            #[from(rocket)] (tmpdir, rocket): (TempDir, ::rocket::Rocket<::rocket::Build>),
+        ) -> (TempDir, Client) {
+            let client = Client::untracked(rocket).expect("valid rocket instance");
+
+            (tmpdir, client)
+        }
     }
 
     const BASE_URI: &str = "http://local.connection";
-    const BASE_URI_ONION: &str = "http://local.connection.onion";
 
-    /// Creates a configuration and empty state dir for testing purposes.
-    ///
-    /// Note that you need to keep the returned TempDir alive for the
-    /// duration of your test.  To debug the test, mem::forget it to
-    /// prevent cleanup.
-    pub fn configuration() -> anyhow::Result<(TempDir, rocket::figment::Figment)> {
-        let root = tempdir()?;
-        let filemail = root.path().join("filemail");
-        ::std::fs::create_dir_all(&filemail)?;
-
-        let base_dir: PathBuf = root.path().into();
-
-        let config = rocket::Config::figment()
-            .select("staging")
-            .merge(("root", root.path()))
-            .merge((
-                "template_dir",
-                ::std::env::current_dir()
-                    .unwrap()
-                    .join("dist/templates")
-                    .to_str()
-                    .unwrap(),
-            ))
-            .merge((
-                "email_template_dir",
-                ::std::env::current_dir()
-                    .unwrap()
-                    .join("dist/email-templates")
-                    .to_str()
-                    .unwrap(),
-            ))
-            .merge((
-                "assets_dir",
-                ::std::env::current_dir()
-                    .unwrap()
-                    .join("dist/assets")
-                    .to_str()
-                    .unwrap(),
-            ))
-            .merge((
-                "keys_internal_dir",
-                base_dir.join("keys_internal").to_str().unwrap(),
-            ))
-            .merge((
-                "keys_external_dir",
-                base_dir.join("keys_external").to_str().unwrap(),
-            ))
-            .merge(("tmp_dir", base_dir.join("tmp").to_str().unwrap()))
-            .merge(("token_dir", base_dir.join("tokens").to_str().unwrap()))
-            .merge((
-                "maintenance_file",
-                base_dir.join("maintenance").to_str().unwrap(),
-            ))
-            .merge(("base-URI", BASE_URI))
-            .merge(("base-URI-Onion", BASE_URI_ONION))
-            .merge(("from", "from@example.com"))
-            .merge(("token_secret", "hagrid"))
-            .merge(("token_validity", 3600u64))
-            .merge((
-                "filemail_into",
-                filemail
-                    .into_os_string()
-                    .into_string()
-                    .expect("path is valid UTF8"),
-            ));
-        Ok((root, config))
-    }
-
-    fn rocket() -> anyhow::Result<(TempDir, rocket::Rocket<rocket::Build>)> {
-        let (tmpdir, config) = configuration()?;
-
-        Ok((tmpdir, configure_rocket(rocket::custom(config))))
-    }
-
-    pub fn client() -> anyhow::Result<(TempDir, Client)> {
-        let (tmpdir, rocket) = rocket()?;
-
-        Ok((tmpdir, Client::untracked(rocket)?))
-    }
-
-    pub fn assert_consistency(rocket: &rocket::Rocket<rocket::Orbit>) {
+    pub fn assert_consistency(rocket: &::rocket::Rocket<::rocket::Orbit>) {
         let db = rocket.state::<Sqlite>().unwrap();
         db.check_consistency().unwrap();
     }
 
     #[rstest]
-    fn about_translation() {
-        let (_tmpdir, client) = client().expect("valid rocket instance");
-
+    fn about_translation(#[from(client)] (_tmpdir, client): (TempDir, Client)) {
         // Check that we see the landing page.
         let response = client
             .get("/about")
@@ -464,9 +472,7 @@ pub mod tests {
     }
 
     #[rstest]
-    fn basics() {
-        let (_tmpdir, client) = client().expect("valid rocket instance");
-
+    fn basics(#[from(client)] (_tmpdir, client): (TempDir, Client)) {
         // Check that we see the landing page.
         let response = client.get("/").dispatch();
         assert_eq!(response.status(), Status::Ok);
@@ -517,9 +523,7 @@ pub mod tests {
     }
 
     #[rstest]
-    fn maintenance() {
-        let (tmpdir, client) = client().unwrap();
-
+    fn maintenance(#[from(client)] (tmpdir, client): (TempDir, Client)) {
         let maintenance_path = tmpdir.path().join("maintenance");
         let mut file = File::create(&maintenance_path).unwrap();
         file.write_all(b"maintenance-message").unwrap();
@@ -573,8 +577,8 @@ pub mod tests {
         base_uri: &str,
         base_uri_onion: &str,
         #[from(cert)] (cert_name, tpk): (&str, Cert),
+        #[from(client)] (tmpdir, client): (TempDir, Client),
     ) {
-        let (tmpdir, client) = client().unwrap();
         let filemail_into = tmpdir.path().join("filemail");
 
         // Upload generated key.
@@ -625,8 +629,10 @@ pub mod tests {
     }
 
     #[rstest]
-    fn upload_verify_lang(#[from(cert)] (cert_name, tpk): (&str, Cert)) {
-        let (tmpdir, client) = client().unwrap();
+    fn upload_verify_lang(
+        #[from(cert)] (cert_name, tpk): (&str, Cert),
+        #[from(client)] (tmpdir, client): (TempDir, Client),
+    ) {
         let filemail_into = tmpdir.path().join("filemail");
 
         // Upload it generated key.
@@ -647,9 +653,8 @@ pub mod tests {
         #[with(alt_cert_name())]
         #[from(cert)]
         (cert_name_1, tpk_1): (&str, Cert),
+        #[from(client)] (_tmpdir, client): (TempDir, Client),
     ) {
-        let (_tmpdir, client) = client().expect("valid rocket instance");
-
         // Upload generated keys.
         let mut tpk_serialized = Vec::new();
         tpk_0.serialize(&mut tpk_serialized).unwrap();
@@ -679,8 +684,8 @@ pub mod tests {
         #[with(alt_cert_name())]
         #[from(cert)]
         (cert_name_2, tpk_2): (&str, Cert),
+        #[from(client)] (tmpdir, client): (TempDir, Client),
     ) {
-        let (tmpdir, client) = client().expect("valid rocket instance");
         let filemail_into = tmpdir.path().join("filemail");
 
         // Upload generated keys.
@@ -741,16 +746,18 @@ pub mod tests {
     }
 
     #[rstest]
-    fn upload_no_key() {
-        let (_tmpdir, client) = client().unwrap();
+    fn upload_no_key(#[from(client)] (_tmpdir, client): (TempDir, Client)) {
         let response = vks_publish_submit_response(&client, b"");
 
         assert_eq!(response.status(), Status::BadRequest);
     }
 
     #[rstest]
-    fn upload_verify_onion(base_uri_onion: &str, #[from(cert)] (cert_name, tpk): (&str, Cert)) {
-        let (tmpdir, client) = client().unwrap();
+    fn upload_verify_onion(
+        base_uri_onion: &str,
+        #[from(cert)] (cert_name, tpk): (&str, Cert),
+        #[from(client)] (tmpdir, client): (TempDir, Client),
+    ) {
         let filemail_into = tmpdir.path().join("filemail");
 
         // Upload generated key.
@@ -783,9 +790,10 @@ pub mod tests {
     }
 
     #[rstest]
-    fn upload_curl_shortcut(#[from(cert)] (cert_name, tpk): (&str, Cert)) {
-        let (_tmpdir, client) = client().unwrap();
-
+    fn upload_curl_shortcut(
+        #[from(cert)] (cert_name, tpk): (&str, Cert),
+        #[from(client)] (_tmpdir, client): (TempDir, Client),
+    ) {
         let mut tpk_serialized = Vec::new();
         tpk.serialize(&mut tpk_serialized).unwrap();
 
@@ -796,9 +804,7 @@ pub mod tests {
     }
 
     #[rstest]
-    fn search_invalid() {
-        let (_tmpdir, client) = client().unwrap();
-
+    fn search_invalid(#[from(client)] (_tmpdir, client): (TempDir, Client)) {
         check_response(
             &client,
             "/search?q=0x1234abcd",
@@ -825,9 +831,7 @@ pub mod tests {
         );
     }
     #[rstest]
-    fn wkd_policy() {
-        let (_tmpdir, client) = client().unwrap();
-
+    fn wkd_policy(#[from(client)] (_tmpdir, client): (TempDir, Client)) {
         check_response(
             &client,
             "/.well-known/openpgpkey/example.org/policy",
