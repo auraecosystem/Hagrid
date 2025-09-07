@@ -1303,40 +1303,27 @@ pub mod tests {
         assert::check_null_responses_by_email(&client, cert_name);
     }
 
+    /// Asserts that the given URI contains the search string.
     #[rstest]
-    fn search_invalid(#[from(client)] (_tmpdir, client): (TempDir, Client)) {
-        assert::check_response(
-            &client,
-            "/search?q=0x1234abcd",
-            Status::BadRequest,
-            "not supported",
-        );
-        assert::check_response(
-            &client,
-            "/search?q=1234abcd",
-            Status::BadRequest,
-            "not supported",
-        );
-        assert::check_response(
-            &client,
-            "/pks/lookup?op=get&search=0x1234abcd",
-            Status::BadRequest,
-            "not supported",
-        );
-        assert::check_response(
-            &client,
-            "/pks/lookup?op=get&search=1234abcd",
-            Status::BadRequest,
-            "not supported",
-        );
-    }
-    #[rstest]
-    fn wkd_policy(#[from(client)] (_tmpdir, client): (TempDir, Client)) {
-        assert::check_response(
-            &client,
-            "/.well-known/openpgpkey/example.org/policy",
-            Status::Ok,
-            "",
-        );
+    #[case::search_invalid("/search?q=0x1234abcd", Status::BadRequest, "not supported")]
+    #[case::search_invalid("/search?q=1234abcd", Status::BadRequest, "not supported")]
+    #[case::search_invalid(
+        "/pks/lookup?op=get&search=0x1234abcd",
+        Status::BadRequest,
+        "not supported"
+    )]
+    #[case::search_invalid(
+        "/pks/lookup?op=get&search=1234abcd",
+        Status::BadRequest,
+        "not supported"
+    )]
+    #[case::wkd_policy("/.well-known/openpgpkey/example.org/policy", Status::Ok, "")]
+    fn check_response(
+        #[from(client)] (_tmpdir, client): (TempDir, Client),
+        #[case] uri: &str,
+        #[case] status: Status,
+        #[case] needle: &str,
+    ) {
+        assert::check_response(&client, uri, status, needle);
     }
 }
