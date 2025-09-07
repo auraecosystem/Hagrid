@@ -299,22 +299,17 @@ pub mod tests {
     use ::rocket::http::ContentType;
     use ::rocket::http::Header;
     use ::rocket::http::Status;
-    use ::rocket::local::blocking::{Client, LocalResponse};
-    use regex;
+    use ::rocket::local::blocking::Client;
     use std::fs;
     use std::fs::File;
     use std::io::Write;
-    use std::path::Path;
     use tempfile::TempDir;
 
     use sequoia_openpgp::Cert;
-    use sequoia_openpgp::parse::Parse;
     use sequoia_openpgp::serialize::Serialize;
 
-    use super::*;
     use crate::mail::pop_mail;
     use rstest::rstest;
-    use std::time::SystemTime;
 
     use common::*;
 
@@ -449,14 +444,519 @@ pub mod tests {
 
             (tmpdir, client)
         }
+
+        pub mod assert {
+            use crate::mail::pop_mail;
+            use crate::web::tests::BASE_URI;
+            use crate::web::vks_api;
+            use hagrid_database::{Database, Sqlite};
+            use rocket::http::{ContentType, Header, Status};
+            use rocket::local::blocking::{Client, LocalResponse};
+            use sequoia_openpgp::Cert;
+            use sequoia_openpgp::parse::Parse;
+            use std::path::Path;
+            use std::time::SystemTime;
+
+            pub fn assert_consistency(rocket: &::rocket::Rocket<::rocket::Orbit>) {
+                let db = rocket.state::<Sqlite>().unwrap();
+                db.check_consistency().unwrap();
+            }
+
+            pub fn check_maintenance(client: &Client, uri: &str, content_type: ContentType) {
+                let response = client.get(uri).dispatch();
+                assert_eq!(response.status(), Status::ServiceUnavailable);
+                assert_eq!(response.content_type(), Some(content_type));
+                assert!(
+                    response
+                        .into_string()
+                        .unwrap()
+                        .contains("maintenance-message")
+                );
+            }
+
+            /// Asserts that the given URI 404s.
+            pub fn check_null_response(client: &Client, uri: &str) {
+                let response = client.get(uri).dispatch();
+
+                assert_eq!(response.status(), Status::NotFound);
+            }
+
+            /// Asserts that lookups by the given email 404.
+            pub fn check_null_responses_by_email(client: &Client, addr: &str) {
+                check_null_response(client, &format!("/vks/v1/by-email/{}", addr));
+                check_null_response(client, &format!("/pks/lookup?op=get&search={}", addr));
+                check_null_response(
+                    client,
+                    &format!("/pks/lookup?op=get&options=mr&search={}", addr),
+                );
+
+                let (wkd_hash, domain) = hagrid_database::wkd::encode_wkd(addr).unwrap();
+                check_null_response(
+                    client,
+                    &format!("/.well-known/openpgpkey/{}/hu/{}", domain, wkd_hash),
+                );
+            }
+
+            /// Asserts that lookups by the given email are successful.
+            pub fn check_responses_by_email(
+                client: &Client,
+                addr: &str,
+                tpk: &Cert,
+                nr_uids: usize,
+                base_uri: &str,
+                base_uri_onion: &str,
+            ) {
+                check_mr_response(client, &format!("/vks/v1/by-email/{}", addr), tpk, nr_uids);
+                check_mr_response(
+                    client,
+                    &format!("/vks/v1/by-email/{}", addr.replace("@", "%40")),
+                    tpk,
+                    nr_uids,
+                );
+                check_mr_response(
+                    client,
+                    &format!("/pks/lookup?op=get&options=mr&search={}", addr),
+                    tpk,
+                    nr_uids,
+                );
+                check_mr_response(
+                    client,
+                    &format!(
+                        "/pks/lookup?op=get&options=mr&search={}",
+                        addr.replace("@", "%40")
+                    ),
+                    tpk,
+                    nr_uids,
+                );
+                check_hr_response(
+                    client,
+                    &format!("/search?q={}", addr),
+                    tpk,
+                    nr_uids,
+                    base_uri,
+                );
+                check_hr_response_onion(
+                    client,
+                    &format!("/search?q={}", addr),
+                    tpk,
+                    nr_uids,
+                    base_uri_onion,
+                );
+
+                let (wkd_hash, domain) = hagrid_database::wkd::encode_wkd(addr).unwrap();
+                check_wkd_response(
+                    client,
+                    &format!("/.well-known/openpgpkey/{}/hu/{}", domain, wkd_hash),
+                    tpk,
+                    nr_uids,
+                );
+            }
+
+            /// Asserts that the given URI returns a Cert matching the given
+            /// one, with the given number of userids.
+            pub fn check_mr_response(client: &Client, uri: &str, tpk: &Cert, nr_uids: usize) {
+                let response = client.get(uri).dispatch();
+                assert_eq!(response.status(), Status::Ok);
+                assert_eq!(
+                    response.content_type(),
+                    Some(ContentType::new("application", "pgp-keys"))
+                );
+                let body = response.into_string().unwrap();
+                assert!(body.contains("END PGP PUBLIC KEY BLOCK"));
+                let tpk_ = Cert::from_bytes(body.as_bytes()).unwrap();
+                assert_eq!(tpk.fingerprint(), tpk_.fingerprint());
+                assert_eq!(
+                    tpk.keys()
+                        .map(|skb| skb.key().fingerprint())
+                        .collect::<Vec<_>>(),
+                    tpk_.keys()
+                        .map(|skb| skb.key().fingerprint())
+                        .collect::<Vec<_>>()
+                );
+                assert_eq!(tpk_.userids().count(), nr_uids);
+            }
+
+            // it's a rather "reverse implementation" style test.. can we do better?
+            /// Asserts that the given URI returns a correct hkp "index"
+            /// response for the given Cert.
+            pub fn check_index_response(client: &Client, uri: &str, tpk: &Cert) {
+                let response = client.get(uri).dispatch();
+                assert_eq!(response.status(), Status::Ok);
+                assert_eq!(
+                    response.content_type(),
+                    Some(ContentType::new("text", "plain"))
+                );
+                let body = response.into_string().unwrap();
+
+                assert!(body.contains("info:1:1"));
+                let primary_fpr = tpk.fingerprint().to_hex();
+                let algo: u8 = tpk.primary_key().pk_algo().into();
+                assert!(body.contains(&format!("pub:{}:{}:", primary_fpr, algo)));
+
+                let creation_time = tpk
+                    .primary_key()
+                    .creation_time()
+                    .duration_since(SystemTime::UNIX_EPOCH)
+                    .unwrap()
+                    .as_secs();
+                assert!(body.contains(&format!(":{}:", creation_time)));
+            }
+
+            /// Asserts that we can get the given Cert back using the various
+            /// by-fingerprint or by-keyid lookup mechanisms.
+            pub fn check_mr_responses_by_fingerprint(client: &Client, tpk: &Cert, nr_uids: usize) {
+                let fp = tpk.fingerprint().to_hex();
+                let keyid = sequoia_openpgp::KeyID::from(tpk.fingerprint()).to_hex();
+
+                check_mr_response(client, &format!("/vks/v1/by-keyid/{}", keyid), tpk, nr_uids);
+                check_mr_response(
+                    client,
+                    &format!("/vks/v1/by-fingerprint/{}", fp),
+                    tpk,
+                    nr_uids,
+                );
+                check_mr_response(
+                    client,
+                    &format!("/pks/lookup?op=get&options=mr&search={}", fp),
+                    tpk,
+                    nr_uids,
+                );
+                check_mr_response(
+                    client,
+                    &format!("/pks/lookup?op=get&options=mr&search=0x{}", fp),
+                    tpk,
+                    nr_uids,
+                );
+                check_mr_response(
+                    client,
+                    &format!("/pks/lookup?op=get&options=mr&search={}", keyid),
+                    tpk,
+                    nr_uids,
+                );
+                check_mr_response(
+                    client,
+                    &format!("/pks/lookup?op=get&options=mr&search=0x{}", keyid),
+                    tpk,
+                    nr_uids,
+                );
+                check_mr_response(
+                    client,
+                    &format!("/pks/lookup?op=get&search=0x{}", keyid),
+                    tpk,
+                    nr_uids,
+                );
+
+                check_index_response(client, &format!("/pks/lookup?op=index&search={}", fp), tpk);
+            }
+
+            /// Asserts that the given URI contains the search string.
+            pub fn check_response(client: &Client, uri: &str, status: Status, needle: &str) {
+                let response = client.get(uri).dispatch();
+                assert_eq!(response.status(), status);
+                let body = response.into_string().unwrap();
+                println!("{}", body);
+                assert!(body.contains(needle));
+            }
+
+            /// Asserts that the given URI returns human readable response
+            /// page that contains a URI pointing to the Cert.
+            pub fn check_hr_response(
+                client: &Client,
+                uri: &str,
+                tpk: &Cert,
+                nr_uids: usize,
+                base_uri: &str,
+            ) {
+                let response = client.get(uri).dispatch();
+                assert_eq!(response.status(), Status::Ok);
+                assert_eq!(response.content_type(), Some(ContentType::HTML));
+                let body = response.into_string().unwrap();
+                assert!(body.contains("found"));
+                assert!(body.contains(&tpk.fingerprint().to_hex()));
+
+                // Extract the links.
+                let link_re =
+                    regex::Regex::new(&format!("{}(/vks/[^ \t\n\"<]*)", base_uri)).unwrap();
+                let mut n = 0;
+                for link in link_re.captures_iter(&body) {
+                    check_mr_response(client, link.get(1).unwrap().as_str(), tpk, nr_uids);
+                    n += 1;
+                }
+                assert!(n > 0);
+            }
+
+            /// Asserts that the given URI returns human readable response
+            /// page that contains an onion URI pointing to the Cert.
+            pub fn check_hr_response_onion(
+                client: &Client,
+                uri: &str,
+                tpk: &Cert,
+                _nr_uids: usize,
+                base_uri_onion: &str,
+            ) {
+                let response = client
+                    .get(uri)
+                    .header(Header::new("X-Is-Onion", "true"))
+                    .dispatch();
+                assert_eq!(response.status(), Status::Ok);
+                let body = response.into_string().unwrap();
+                assert!(body.contains("found"));
+                assert!(body.contains(&tpk.fingerprint().to_hex()));
+
+                // Extract the links.
+                let link_re =
+                    regex::Regex::new(&format!("{}(/vks/[^ \t\n\"<]*)", base_uri_onion)).unwrap();
+                assert!(link_re.is_match(&body));
+            }
+
+            /// Asserts that we can get the given Cert back using the various
+            /// by-fingerprint or by-keyid lookup mechanisms.
+            pub fn check_hr_responses_by_fingerprint(
+                client: &Client,
+                tpk: &Cert,
+                nr_uids: usize,
+                base_uri: &str,
+            ) {
+                let fp = tpk.fingerprint().to_hex();
+                let keyid = sequoia_openpgp::KeyID::from(tpk.fingerprint()).to_hex();
+
+                check_hr_response(client, &format!("/search?q={}", fp), tpk, nr_uids, base_uri);
+                check_hr_response(
+                    client,
+                    &format!("/search?q=0x{}", fp),
+                    tpk,
+                    nr_uids,
+                    base_uri,
+                );
+                check_hr_response(
+                    client,
+                    &format!("/search?q={}", keyid),
+                    tpk,
+                    nr_uids,
+                    base_uri,
+                );
+                check_hr_response(
+                    client,
+                    &format!("/search?q=0x{}", keyid),
+                    tpk,
+                    nr_uids,
+                    base_uri,
+                );
+            }
+
+            /// Asserts that the given URI returns correct WKD response with a Cert
+            /// matching the given one, with the given number of userids.
+            pub fn check_wkd_response(client: &Client, uri: &str, tpk: &Cert, nr_uids: usize) {
+                let response = client.get(uri).dispatch();
+                assert_eq!(response.status(), Status::Ok);
+                assert_eq!(
+                    response.content_type(),
+                    Some(ContentType::new("application", "octet-stream"))
+                );
+                let body = response.into_bytes().unwrap();
+                let tpk_ = Cert::from_bytes(&body).unwrap();
+                assert_eq!(tpk.fingerprint(), tpk_.fingerprint());
+                assert_eq!(
+                    tpk.keys()
+                        .map(|skb| skb.key().fingerprint())
+                        .collect::<Vec<_>>(),
+                    tpk_.keys()
+                        .map(|skb| skb.key().fingerprint())
+                        .collect::<Vec<_>>()
+                );
+                assert_eq!(tpk_.userids().count(), nr_uids);
+            }
+
+            pub fn check_verify_link(
+                client: &Client,
+                token: &str,
+                address: &str,
+                lang: &'static str,
+            ) {
+                let encoded = ::url::form_urlencoded::Serializer::new(String::new())
+                    .append_pair("token", token)
+                    .append_pair("address", address)
+                    .finish();
+
+                let response = client
+                    .post("/upload/request-verify")
+                    .header(ContentType::Form)
+                    .header(Header::new("Accept-Language", lang))
+                    .body(encoded.as_bytes())
+                    .dispatch();
+                assert_eq!(response.status(), Status::Ok);
+            }
+
+            pub fn check_verify_link_json(client: &Client, token: &str, address: &str) {
+                let json = format!(r#"{{"token":"{}","addresses":["{}"]}}"#, token, address);
+
+                let response = client
+                    .post("/vks/v1/request-verify")
+                    .header(ContentType::JSON)
+                    .body(json.as_bytes())
+                    .dispatch();
+                assert_eq!(response.status(), Status::Ok);
+                assert!(response.into_string().unwrap().contains("pending"));
+            }
+
+            pub fn check_mails_and_verify_email(client: &Client, filemail_path: &Path) {
+                let pattern = format!("{}(/verify/[^ \t\n]*)", BASE_URI);
+                let confirm_uri = pop_mail_capture_pattern(filemail_path, &pattern);
+
+                let response = client.post(&confirm_uri).dispatch();
+                assert_eq!(response.status(), Status::Ok);
+
+                let response_second = client.post(&confirm_uri).dispatch();
+                assert_eq!(response_second.status(), Status::BadRequest);
+                assert!(
+                    response_second
+                        .into_string()
+                        .unwrap()
+                        .contains("already been verified")
+                );
+            }
+
+            pub fn check_mails_and_confirm_deletion(
+                client: &Client,
+                filemail_path: &Path,
+                address: &str,
+            ) {
+                let pattern = format!("{}/manage/([^ \t\n]*)", BASE_URI);
+                let token = pop_mail_capture_pattern(filemail_path, &pattern);
+                vks_manage_delete(client, &token, address);
+            }
+
+            pub fn pop_mail_capture_pattern(filemail_path: &Path, pattern: &str) -> String {
+                let mail_content = pop_mail(filemail_path).unwrap().unwrap();
+
+                let capture_re = regex::bytes::Regex::new(pattern).unwrap();
+                let capture_content = capture_re
+                    .captures(mail_content.as_ref())
+                    .unwrap()
+                    .get(1)
+                    .unwrap()
+                    .as_bytes();
+                String::from_utf8_lossy(capture_content).to_string()
+            }
+
+            pub fn vks_publish_submit_multiple(client: &Client, data: &[u8]) {
+                let response = vks_publish_submit_response(client, data);
+                let status = response.status();
+                let response_body = response.into_string().unwrap();
+
+                assert_eq!(status, Status::Ok);
+                assert!(response_body.contains("you must upload them individually"));
+            }
+
+            pub fn vks_publish_submit_get_token(client: &Client, data: &[u8]) -> String {
+                let response = vks_publish_submit_response(client, data);
+                let status = response.status();
+                let response_body = response.into_string().unwrap();
+
+                let pattern = "name=\"token\" value=\"([^\"]*)\"";
+                let capture_re = regex::bytes::Regex::new(pattern).unwrap();
+                let capture_content = capture_re
+                    .captures(response_body.as_bytes())
+                    .unwrap()
+                    .get(1)
+                    .unwrap()
+                    .as_bytes();
+                let token = String::from_utf8_lossy(capture_content).to_string();
+
+                assert_eq!(status, Status::Ok);
+                token
+            }
+
+            pub fn vks_publish_submit_response<'a>(
+                client: &'a Client,
+                data: &[u8],
+            ) -> LocalResponse<'a> {
+                let ct = ContentType::new("multipart", "form-data").with_params((
+                    "boundary",
+                    "---------------------------14733842173518794281682249499",
+                ));
+
+                let header = b"-----------------------------14733842173518794281682249499\r\n\
+              Content-Disposition: form-data; name=\"csrf\"\r\n\
+              \r\n\
+              \r\n\
+              -----------------------------14733842173518794281682249499\r\n\
+              Content-Disposition: form-data; name=\"keytext\"; filename=\".k\"\r\n\
+              Content-Type: application/octet-stream\r\n\
+              \r\n";
+                let footer = b"\r\n-----------------------------14733842173518794281682249499--";
+
+                let mut body = Vec::new();
+                body.extend_from_slice(header);
+                body.extend_from_slice(data);
+                body.extend_from_slice(footer);
+                client
+                    .post("/upload/submit")
+                    .header(ct)
+                    .body(&body[..])
+                    .dispatch()
+            }
+
+            pub fn vks_publish_shortcut_get_token(client: &Client, data: &[u8]) -> String {
+                let response = client.put("/").body(data).dispatch();
+                assert_eq!(response.status(), Status::Ok);
+                let response_body = response.into_string().unwrap();
+                assert!(response_body.contains("Key successfully uploaded"));
+
+                let pattern = format!("{}/upload/([^ \t\n]*)", BASE_URI);
+                let capture_re = regex::bytes::Regex::new(&pattern).unwrap();
+                let capture_content = capture_re
+                    .captures(response_body.as_bytes())
+                    .unwrap()
+                    .get(1)
+                    .unwrap()
+                    .as_bytes();
+                String::from_utf8_lossy(capture_content).to_string()
+            }
+
+            pub fn vks_publish_json_get_token(client: &Client, data: &[u8]) -> String {
+                let response = client
+                    .post("/vks/v1/upload")
+                    .header(ContentType::JSON)
+                    .body(format!(r#"{{ "keytext": "{}" }}"#, base64::encode(data)))
+                    .dispatch();
+                let status = response.status();
+                let response_body = response.into_string().unwrap();
+                let result: vks_api::json::UploadResult =
+                    serde_json::from_str(&response_body).unwrap();
+
+                assert_eq!(status, Status::Ok);
+                result.token
+            }
+
+            pub fn vks_manage(client: &Client, search_term: &str) {
+                let encoded = ::url::form_urlencoded::Serializer::new(String::new())
+                    .append_pair("search_term", search_term)
+                    .finish();
+                let response = client
+                    .post("/manage")
+                    .header(ContentType::Form)
+                    .body(encoded.as_bytes())
+                    .dispatch();
+                assert_eq!(response.status(), Status::Ok);
+            }
+
+            pub fn vks_manage_delete(client: &Client, token: &str, address: &str) {
+                let encoded = ::url::form_urlencoded::Serializer::new(String::new())
+                    .append_pair("token", token)
+                    .append_pair("address", address)
+                    .finish();
+                let response = client
+                    .post("/manage/unpublish")
+                    .header(ContentType::Form)
+                    .body(encoded.as_bytes())
+                    .dispatch();
+                assert_eq!(response.status(), Status::Ok);
+            }
+        }
     }
 
     const BASE_URI: &str = "http://local.connection";
-
-    pub fn assert_consistency(rocket: &::rocket::Rocket<::rocket::Orbit>) {
-        let db = rocket.state::<Sqlite>().unwrap();
-        db.check_consistency().unwrap();
-    }
 
     #[rstest]
     fn about_translation(#[from(client)] (_tmpdir, client): (TempDir, Client)) {
@@ -519,7 +1019,7 @@ pub mod tests {
                 .contains("any verified email address")
         );
 
-        assert_consistency(client.rocket());
+        assert::assert_consistency(client.rocket());
     }
 
     #[rstest]
@@ -529,12 +1029,12 @@ pub mod tests {
         file.write_all(b"maintenance-message").unwrap();
 
         // Check that endpoints return a maintenance message
-        check_maintenance(&client, "/upload", ContentType::HTML);
-        check_maintenance(&client, "/manage", ContentType::HTML);
-        check_maintenance(&client, "/verify", ContentType::HTML);
-        check_maintenance(&client, "/pks/add", ContentType::Plain);
-        check_maintenance(&client, "/vks/v1/upload", ContentType::JSON);
-        check_maintenance(&client, "/vks/v1/request-verify", ContentType::JSON);
+        assert::check_maintenance(&client, "/upload", ContentType::HTML);
+        assert::check_maintenance(&client, "/manage", ContentType::HTML);
+        assert::check_maintenance(&client, "/verify", ContentType::HTML);
+        assert::check_maintenance(&client, "/pks/add", ContentType::Plain);
+        assert::check_maintenance(&client, "/vks/v1/upload", ContentType::JSON);
+        assert::check_maintenance(&client, "/vks/v1/request-verify", ContentType::JSON);
 
         // Extra check for the shortcut "PUT" endpoint
         let response = client.put("/").dispatch();
@@ -560,18 +1060,6 @@ pub mod tests {
         );
     }
 
-    fn check_maintenance(client: &Client, uri: &str, content_type: ContentType) {
-        let response = client.get(uri).dispatch();
-        assert_eq!(response.status(), Status::ServiceUnavailable);
-        assert_eq!(response.content_type(), Some(content_type));
-        assert!(
-            response
-                .into_string()
-                .unwrap()
-                .contains("maintenance-message")
-        );
-    }
-
     #[rstest]
     fn upload_verify_single(
         base_uri: &str,
@@ -584,48 +1072,48 @@ pub mod tests {
         // Upload generated key.
         let mut tpk_serialized = Vec::new();
         tpk.serialize(&mut tpk_serialized).unwrap();
-        let token = vks_publish_submit_get_token(&client, &tpk_serialized);
+        let token = assert::vks_publish_submit_get_token(&client, &tpk_serialized);
 
         // Prior to email confirmation, we should not be able to look
         // it up by email address.
-        check_null_responses_by_email(&client, cert_name);
+        assert::check_null_responses_by_email(&client, cert_name);
 
         // And check that we can get it back via the machine readable
         // interface.
-        check_mr_responses_by_fingerprint(&client, &tpk, 0);
+        assert::check_mr_responses_by_fingerprint(&client, &tpk, 0);
 
         // And check that we can see the human-readable result page.
-        check_hr_responses_by_fingerprint(&client, &tpk, 0, base_uri);
+        assert::check_hr_responses_by_fingerprint(&client, &tpk, 0, base_uri);
 
         // Check the verification link
-        check_verify_link(&client, &token, cert_name, "");
+        assert::check_verify_link(&client, &token, cert_name, "");
 
         // Now check for the verification mail.
-        check_mails_and_verify_email(&client, filemail_into.as_path());
+        assert::check_mails_and_verify_email(&client, filemail_into.as_path());
 
         // Now lookups using the mail address should work.
-        check_responses_by_email(&client, cert_name, &tpk, 1, base_uri, base_uri_onion);
+        assert::check_responses_by_email(&client, cert_name, &tpk, 1, base_uri, base_uri_onion);
 
         // And check that we can see the human-readable result page.
-        check_hr_responses_by_fingerprint(&client, &tpk, 1, base_uri);
+        assert::check_hr_responses_by_fingerprint(&client, &tpk, 1, base_uri);
 
         // Request deletion of the binding.
-        vks_manage(&client, cert_name);
+        assert::vks_manage(&client, cert_name);
 
         // Confirm deletion.
-        check_mails_and_confirm_deletion(&client, filemail_into.as_path(), cert_name);
+        assert::check_mails_and_confirm_deletion(&client, filemail_into.as_path(), cert_name);
 
         // Now, we should no longer be able to look it up by email
         // address.
-        check_null_responses_by_email(&client, cert_name);
+        assert::check_null_responses_by_email(&client, cert_name);
 
         // But lookup by fingerprint should still work.
-        check_mr_responses_by_fingerprint(&client, &tpk, 0);
+        assert::check_mr_responses_by_fingerprint(&client, &tpk, 0);
 
         // And check that we can see the human-readable result page.
-        check_hr_responses_by_fingerprint(&client, &tpk, 0, base_uri);
+        assert::check_hr_responses_by_fingerprint(&client, &tpk, 0, base_uri);
 
-        assert_consistency(client.rocket());
+        assert::assert_consistency(client.rocket());
     }
 
     #[rstest]
@@ -638,9 +1126,9 @@ pub mod tests {
         // Upload it generated key.
         let mut tpk_serialized = Vec::new();
         tpk.serialize(&mut tpk_serialized).unwrap();
-        let token = vks_publish_submit_get_token(&client, &tpk_serialized);
+        let token = assert::vks_publish_submit_get_token(&client, &tpk_serialized);
 
-        check_verify_link(&client, &token, cert_name, "de");
+        assert::check_verify_link(&client, &token, cert_name, "de");
         let mail_content = pop_mail(&filemail_into).unwrap().unwrap();
         assert!(mail_content.contains("Dies ist eine automatisierte Nachricht"));
         assert!(mail_content.contains("Subject: =?utf-8?b?QmVzdMOkdGlnZQ==?= foo@invalid.example.com \n =?utf-8?b?ZsO8cg==?= deinen =?utf-8?b?U2NobMO8c3NlbA==?= auf \n local.connection"));
@@ -659,21 +1147,21 @@ pub mod tests {
         let mut tpk_serialized = Vec::new();
         tpk_0.serialize(&mut tpk_serialized).unwrap();
         tpk_1.serialize(&mut tpk_serialized).unwrap();
-        vks_publish_submit_multiple(&client, &tpk_serialized);
+        assert::vks_publish_submit_multiple(&client, &tpk_serialized);
 
         // Prior to email confirmation, we should not be able to look
         // them up by email address.
-        check_null_responses_by_email(&client, cert_name_0);
-        check_null_responses_by_email(&client, cert_name_1);
+        assert::check_null_responses_by_email(&client, cert_name_0);
+        assert::check_null_responses_by_email(&client, cert_name_1);
 
         // And check that we can get them back via the machine readable
         // interface.
-        check_mr_responses_by_fingerprint(&client, &tpk_0, 0);
-        check_mr_responses_by_fingerprint(&client, &tpk_1, 0);
+        assert::check_mr_responses_by_fingerprint(&client, &tpk_0, 0);
+        assert::check_mr_responses_by_fingerprint(&client, &tpk_1, 0);
 
         // And check that we can see the human-readable result page.
-        check_hr_responses_by_fingerprint(&client, &tpk_0, 0, base_uri);
-        check_hr_responses_by_fingerprint(&client, &tpk_1, 0, base_uri);
+        assert::check_hr_responses_by_fingerprint(&client, &tpk_0, 0, base_uri);
+        assert::check_hr_responses_by_fingerprint(&client, &tpk_1, 0, base_uri);
     }
 
     #[rstest]
@@ -691,63 +1179,63 @@ pub mod tests {
         // Upload generated keys.
         let mut tpk_serialized_1 = Vec::new();
         tpk_1.serialize(&mut tpk_serialized_1).unwrap();
-        let token_1 = vks_publish_submit_get_token(&client, &tpk_serialized_1);
+        let token_1 = assert::vks_publish_submit_get_token(&client, &tpk_serialized_1);
 
         let mut tpk_serialized_2 = Vec::new();
         tpk_2.serialize(&mut tpk_serialized_2).unwrap();
-        let token_2 = vks_publish_json_get_token(&client, &tpk_serialized_2);
+        let token_2 = assert::vks_publish_json_get_token(&client, &tpk_serialized_2);
 
         // Prior to email confirmation, we should not be able to look
         // them up by email address.
-        check_null_responses_by_email(&client, cert_name_1);
-        check_null_responses_by_email(&client, cert_name_2);
+        assert::check_null_responses_by_email(&client, cert_name_1);
+        assert::check_null_responses_by_email(&client, cert_name_2);
 
         // And check that we can get them back via the machine readable
         // interface.
-        check_mr_responses_by_fingerprint(&client, &tpk_1, 0);
-        check_mr_responses_by_fingerprint(&client, &tpk_2, 0);
+        assert::check_mr_responses_by_fingerprint(&client, &tpk_1, 0);
+        assert::check_mr_responses_by_fingerprint(&client, &tpk_2, 0);
 
         // And check that we can see the human-readable result page.
-        check_hr_responses_by_fingerprint(&client, &tpk_1, 0, base_uri);
-        check_hr_responses_by_fingerprint(&client, &tpk_2, 0, base_uri);
+        assert::check_hr_responses_by_fingerprint(&client, &tpk_1, 0, base_uri);
+        assert::check_hr_responses_by_fingerprint(&client, &tpk_2, 0, base_uri);
 
         // Check the verification link
-        check_verify_link(&client, &token_1, cert_name_1, "");
-        check_verify_link_json(&client, &token_2, cert_name_2);
+        assert::check_verify_link(&client, &token_1, cert_name_1, "");
+        assert::check_verify_link_json(&client, &token_2, cert_name_2);
 
         // Now check for the verification mails.
-        check_mails_and_verify_email(&client, &filemail_into);
-        check_mails_and_verify_email(&client, &filemail_into);
+        assert::check_mails_and_verify_email(&client, &filemail_into);
+        assert::check_mails_and_verify_email(&client, &filemail_into);
 
         // Now lookups using the mail address should work.
-        check_responses_by_email(&client, cert_name_1, &tpk_1, 1, base_uri, base_uri_onion);
-        check_responses_by_email(&client, cert_name_2, &tpk_2, 1, base_uri, base_uri_onion);
+        assert::check_responses_by_email(&client, cert_name_1, &tpk_1, 1, base_uri, base_uri_onion);
+        assert::check_responses_by_email(&client, cert_name_2, &tpk_2, 1, base_uri, base_uri_onion);
 
         // Request deletion of the bindings.
-        vks_manage(&client, cert_name_1);
-        check_mails_and_confirm_deletion(&client, &filemail_into, cert_name_1);
-        vks_manage(&client, cert_name_2);
-        check_mails_and_confirm_deletion(&client, &filemail_into, cert_name_2);
+        assert::vks_manage(&client, cert_name_1);
+        assert::check_mails_and_confirm_deletion(&client, &filemail_into, cert_name_1);
+        assert::vks_manage(&client, cert_name_2);
+        assert::check_mails_and_confirm_deletion(&client, &filemail_into, cert_name_2);
 
         // Now, we should no longer be able to look it up by email
         // address.
-        check_null_responses_by_email(&client, cert_name_1);
-        check_null_responses_by_email(&client, cert_name_2);
+        assert::check_null_responses_by_email(&client, cert_name_1);
+        assert::check_null_responses_by_email(&client, cert_name_2);
 
         // But lookup by fingerprint should still work.
-        check_mr_responses_by_fingerprint(&client, &tpk_1, 0);
-        check_mr_responses_by_fingerprint(&client, &tpk_2, 0);
+        assert::check_mr_responses_by_fingerprint(&client, &tpk_1, 0);
+        assert::check_mr_responses_by_fingerprint(&client, &tpk_2, 0);
 
         // And check that we can see the human-readable result page.
-        check_hr_responses_by_fingerprint(&client, &tpk_1, 0, base_uri);
-        check_hr_responses_by_fingerprint(&client, &tpk_2, 0, base_uri);
+        assert::check_hr_responses_by_fingerprint(&client, &tpk_1, 0, base_uri);
+        assert::check_hr_responses_by_fingerprint(&client, &tpk_2, 0, base_uri);
 
-        assert_consistency(client.rocket());
+        assert::assert_consistency(client.rocket());
     }
 
     #[rstest]
     fn upload_no_key(#[from(client)] (_tmpdir, client): (TempDir, Client)) {
-        let response = vks_publish_submit_response(&client, b"");
+        let response = assert::vks_publish_submit_response(&client, b"");
 
         assert_eq!(response.status(), Status::BadRequest);
     }
@@ -763,7 +1251,7 @@ pub mod tests {
         // Upload generated key.
         let mut tpk_serialized = Vec::new();
         tpk.serialize(&mut tpk_serialized).unwrap();
-        let token = vks_publish_submit_get_token(&client, &tpk_serialized);
+        let token = assert::vks_publish_submit_get_token(&client, &tpk_serialized);
 
         // Check the verification link
         let encoded = ::url::form_urlencoded::Serializer::new(String::new())
@@ -781,12 +1269,12 @@ pub mod tests {
 
         // Now check for the verification mail.
         let pattern = format!("{}(/verify/[^ \t\n]*)", base_uri_onion);
-        let confirm_uri = pop_mail_capture_pattern(&filemail_into, &pattern);
+        let confirm_uri = assert::pop_mail_capture_pattern(&filemail_into, &pattern);
 
         let response = client.get(&confirm_uri).dispatch();
         assert_eq!(response.status(), Status::Ok);
 
-        assert_consistency(client.rocket());
+        assert::assert_consistency(client.rocket());
     }
 
     #[rstest]
@@ -797,33 +1285,33 @@ pub mod tests {
         let mut tpk_serialized = Vec::new();
         tpk.serialize(&mut tpk_serialized).unwrap();
 
-        let _token = vks_publish_shortcut_get_token(&client, &tpk_serialized);
+        let _token = assert::vks_publish_shortcut_get_token(&client, &tpk_serialized);
 
-        check_mr_responses_by_fingerprint(&client, &tpk, 0);
-        check_null_responses_by_email(&client, cert_name);
+        assert::check_mr_responses_by_fingerprint(&client, &tpk, 0);
+        assert::check_null_responses_by_email(&client, cert_name);
     }
 
     #[rstest]
     fn search_invalid(#[from(client)] (_tmpdir, client): (TempDir, Client)) {
-        check_response(
+        assert::check_response(
             &client,
             "/search?q=0x1234abcd",
             Status::BadRequest,
             "not supported",
         );
-        check_response(
+        assert::check_response(
             &client,
             "/search?q=1234abcd",
             Status::BadRequest,
             "not supported",
         );
-        check_response(
+        assert::check_response(
             &client,
             "/pks/lookup?op=get&search=0x1234abcd",
             Status::BadRequest,
             "not supported",
         );
-        check_response(
+        assert::check_response(
             &client,
             "/pks/lookup?op=get&search=1234abcd",
             Status::BadRequest,
@@ -832,476 +1320,11 @@ pub mod tests {
     }
     #[rstest]
     fn wkd_policy(#[from(client)] (_tmpdir, client): (TempDir, Client)) {
-        check_response(
+        assert::check_response(
             &client,
             "/.well-known/openpgpkey/example.org/policy",
             Status::Ok,
             "",
         );
-    }
-
-    /// Asserts that the given URI 404s.
-    pub fn check_null_response(client: &Client, uri: &str) {
-        let response = client.get(uri).dispatch();
-
-        assert_eq!(response.status(), Status::NotFound);
-    }
-
-    /// Asserts that lookups by the given email 404.
-    pub fn check_null_responses_by_email(client: &Client, addr: &str) {
-        check_null_response(client, &format!("/vks/v1/by-email/{}", addr));
-        check_null_response(client, &format!("/pks/lookup?op=get&search={}", addr));
-        check_null_response(
-            client,
-            &format!("/pks/lookup?op=get&options=mr&search={}", addr),
-        );
-
-        let (wkd_hash, domain) = hagrid_database::wkd::encode_wkd(addr).unwrap();
-        check_null_response(
-            client,
-            &format!("/.well-known/openpgpkey/{}/hu/{}", domain, wkd_hash),
-        );
-    }
-
-    /// Asserts that lookups by the given email are successful.
-    pub fn check_responses_by_email(
-        client: &Client,
-        addr: &str,
-        tpk: &Cert,
-        nr_uids: usize,
-        base_uri: &str,
-        base_uri_onion: &str,
-    ) {
-        check_mr_response(client, &format!("/vks/v1/by-email/{}", addr), tpk, nr_uids);
-        check_mr_response(
-            client,
-            &format!("/vks/v1/by-email/{}", addr.replace("@", "%40")),
-            tpk,
-            nr_uids,
-        );
-        check_mr_response(
-            client,
-            &format!("/pks/lookup?op=get&options=mr&search={}", addr),
-            tpk,
-            nr_uids,
-        );
-        check_mr_response(
-            client,
-            &format!(
-                "/pks/lookup?op=get&options=mr&search={}",
-                addr.replace("@", "%40")
-            ),
-            tpk,
-            nr_uids,
-        );
-        check_hr_response(
-            client,
-            &format!("/search?q={}", addr),
-            tpk,
-            nr_uids,
-            base_uri,
-        );
-        check_hr_response_onion(
-            client,
-            &format!("/search?q={}", addr),
-            tpk,
-            nr_uids,
-            base_uri_onion,
-        );
-
-        let (wkd_hash, domain) = hagrid_database::wkd::encode_wkd(addr).unwrap();
-        check_wkd_response(
-            client,
-            &format!("/.well-known/openpgpkey/{}/hu/{}", domain, wkd_hash),
-            tpk,
-            nr_uids,
-        );
-    }
-
-    /// Asserts that the given URI returns a Cert matching the given
-    /// one, with the given number of userids.
-    pub fn check_mr_response(client: &Client, uri: &str, tpk: &Cert, nr_uids: usize) {
-        let response = client.get(uri).dispatch();
-        assert_eq!(response.status(), Status::Ok);
-        assert_eq!(
-            response.content_type(),
-            Some(ContentType::new("application", "pgp-keys"))
-        );
-        let body = response.into_string().unwrap();
-        assert!(body.contains("END PGP PUBLIC KEY BLOCK"));
-        let tpk_ = Cert::from_bytes(body.as_bytes()).unwrap();
-        assert_eq!(tpk.fingerprint(), tpk_.fingerprint());
-        assert_eq!(
-            tpk.keys()
-                .map(|skb| skb.key().fingerprint())
-                .collect::<Vec<_>>(),
-            tpk_.keys()
-                .map(|skb| skb.key().fingerprint())
-                .collect::<Vec<_>>()
-        );
-        assert_eq!(tpk_.userids().count(), nr_uids);
-    }
-
-    // it's a rather "reverse implementation" style test.. can we do better?
-    /// Asserts that the given URI returns a correct hkp "index"
-    /// response for the given Cert.
-    pub fn check_index_response(client: &Client, uri: &str, tpk: &Cert) {
-        let response = client.get(uri).dispatch();
-        assert_eq!(response.status(), Status::Ok);
-        assert_eq!(
-            response.content_type(),
-            Some(ContentType::new("text", "plain"))
-        );
-        let body = response.into_string().unwrap();
-
-        assert!(body.contains("info:1:1"));
-        let primary_fpr = tpk.fingerprint().to_hex();
-        let algo: u8 = tpk.primary_key().pk_algo().into();
-        assert!(body.contains(&format!("pub:{}:{}:", primary_fpr, algo)));
-
-        let creation_time = tpk
-            .primary_key()
-            .creation_time()
-            .duration_since(SystemTime::UNIX_EPOCH)
-            .unwrap()
-            .as_secs();
-        assert!(body.contains(&format!(":{}:", creation_time)));
-    }
-
-    /// Asserts that we can get the given Cert back using the various
-    /// by-fingerprint or by-keyid lookup mechanisms.
-    pub fn check_mr_responses_by_fingerprint(client: &Client, tpk: &Cert, nr_uids: usize) {
-        let fp = tpk.fingerprint().to_hex();
-        let keyid = sequoia_openpgp::KeyID::from(tpk.fingerprint()).to_hex();
-
-        check_mr_response(client, &format!("/vks/v1/by-keyid/{}", keyid), tpk, nr_uids);
-        check_mr_response(
-            client,
-            &format!("/vks/v1/by-fingerprint/{}", fp),
-            tpk,
-            nr_uids,
-        );
-        check_mr_response(
-            client,
-            &format!("/pks/lookup?op=get&options=mr&search={}", fp),
-            tpk,
-            nr_uids,
-        );
-        check_mr_response(
-            client,
-            &format!("/pks/lookup?op=get&options=mr&search=0x{}", fp),
-            tpk,
-            nr_uids,
-        );
-        check_mr_response(
-            client,
-            &format!("/pks/lookup?op=get&options=mr&search={}", keyid),
-            tpk,
-            nr_uids,
-        );
-        check_mr_response(
-            client,
-            &format!("/pks/lookup?op=get&options=mr&search=0x{}", keyid),
-            tpk,
-            nr_uids,
-        );
-        check_mr_response(
-            client,
-            &format!("/pks/lookup?op=get&search=0x{}", keyid),
-            tpk,
-            nr_uids,
-        );
-
-        check_index_response(client, &format!("/pks/lookup?op=index&search={}", fp), tpk);
-    }
-
-    /// Asserts that the given URI contains the search string.
-    pub fn check_response(client: &Client, uri: &str, status: Status, needle: &str) {
-        let response = client.get(uri).dispatch();
-        assert_eq!(response.status(), status);
-        let body = response.into_string().unwrap();
-        println!("{}", body);
-        assert!(body.contains(needle));
-    }
-
-    /// Asserts that the given URI returns human readable response
-    /// page that contains a URI pointing to the Cert.
-    pub fn check_hr_response(
-        client: &Client,
-        uri: &str,
-        tpk: &Cert,
-        nr_uids: usize,
-        base_uri: &str,
-    ) {
-        let response = client.get(uri).dispatch();
-        assert_eq!(response.status(), Status::Ok);
-        assert_eq!(response.content_type(), Some(ContentType::HTML));
-        let body = response.into_string().unwrap();
-        assert!(body.contains("found"));
-        assert!(body.contains(&tpk.fingerprint().to_hex()));
-
-        // Extract the links.
-        let link_re = regex::Regex::new(&format!("{}(/vks/[^ \t\n\"<]*)", base_uri)).unwrap();
-        let mut n = 0;
-        for link in link_re.captures_iter(&body) {
-            check_mr_response(client, link.get(1).unwrap().as_str(), tpk, nr_uids);
-            n += 1;
-        }
-        assert!(n > 0);
-    }
-
-    /// Asserts that the given URI returns human readable response
-    /// page that contains an onion URI pointing to the Cert.
-    pub fn check_hr_response_onion(
-        client: &Client,
-        uri: &str,
-        tpk: &Cert,
-        _nr_uids: usize,
-        base_uri_onion: &str,
-    ) {
-        let response = client
-            .get(uri)
-            .header(Header::new("X-Is-Onion", "true"))
-            .dispatch();
-        assert_eq!(response.status(), Status::Ok);
-        let body = response.into_string().unwrap();
-        assert!(body.contains("found"));
-        assert!(body.contains(&tpk.fingerprint().to_hex()));
-
-        // Extract the links.
-        let link_re = regex::Regex::new(&format!("{}(/vks/[^ \t\n\"<]*)", base_uri_onion)).unwrap();
-        assert!(link_re.is_match(&body));
-    }
-
-    /// Asserts that we can get the given Cert back using the various
-    /// by-fingerprint or by-keyid lookup mechanisms.
-    pub fn check_hr_responses_by_fingerprint(
-        client: &Client,
-        tpk: &Cert,
-        nr_uids: usize,
-        base_uri: &str,
-    ) {
-        let fp = tpk.fingerprint().to_hex();
-        let keyid = sequoia_openpgp::KeyID::from(tpk.fingerprint()).to_hex();
-
-        check_hr_response(client, &format!("/search?q={}", fp), tpk, nr_uids, base_uri);
-        check_hr_response(
-            client,
-            &format!("/search?q=0x{}", fp),
-            tpk,
-            nr_uids,
-            base_uri,
-        );
-        check_hr_response(
-            client,
-            &format!("/search?q={}", keyid),
-            tpk,
-            nr_uids,
-            base_uri,
-        );
-        check_hr_response(
-            client,
-            &format!("/search?q=0x{}", keyid),
-            tpk,
-            nr_uids,
-            base_uri,
-        );
-    }
-
-    /// Asserts that the given URI returns correct WKD response with a Cert
-    /// matching the given one, with the given number of userids.
-    pub fn check_wkd_response(client: &Client, uri: &str, tpk: &Cert, nr_uids: usize) {
-        let response = client.get(uri).dispatch();
-        assert_eq!(response.status(), Status::Ok);
-        assert_eq!(
-            response.content_type(),
-            Some(ContentType::new("application", "octet-stream"))
-        );
-        let body = response.into_bytes().unwrap();
-        let tpk_ = Cert::from_bytes(&body).unwrap();
-        assert_eq!(tpk.fingerprint(), tpk_.fingerprint());
-        assert_eq!(
-            tpk.keys()
-                .map(|skb| skb.key().fingerprint())
-                .collect::<Vec<_>>(),
-            tpk_.keys()
-                .map(|skb| skb.key().fingerprint())
-                .collect::<Vec<_>>()
-        );
-        assert_eq!(tpk_.userids().count(), nr_uids);
-    }
-
-    fn check_verify_link(client: &Client, token: &str, address: &str, lang: &'static str) {
-        let encoded = ::url::form_urlencoded::Serializer::new(String::new())
-            .append_pair("token", token)
-            .append_pair("address", address)
-            .finish();
-
-        let response = client
-            .post("/upload/request-verify")
-            .header(ContentType::Form)
-            .header(Header::new("Accept-Language", lang))
-            .body(encoded.as_bytes())
-            .dispatch();
-        assert_eq!(response.status(), Status::Ok);
-    }
-
-    fn check_verify_link_json(client: &Client, token: &str, address: &str) {
-        let json = format!(r#"{{"token":"{}","addresses":["{}"]}}"#, token, address);
-
-        let response = client
-            .post("/vks/v1/request-verify")
-            .header(ContentType::JSON)
-            .body(json.as_bytes())
-            .dispatch();
-        assert_eq!(response.status(), Status::Ok);
-        assert!(response.into_string().unwrap().contains("pending"));
-    }
-
-    fn check_mails_and_verify_email(client: &Client, filemail_path: &Path) {
-        let pattern = format!("{}(/verify/[^ \t\n]*)", BASE_URI);
-        let confirm_uri = pop_mail_capture_pattern(filemail_path, &pattern);
-
-        let response = client.post(&confirm_uri).dispatch();
-        assert_eq!(response.status(), Status::Ok);
-
-        let response_second = client.post(&confirm_uri).dispatch();
-        assert_eq!(response_second.status(), Status::BadRequest);
-        assert!(
-            response_second
-                .into_string()
-                .unwrap()
-                .contains("already been verified")
-        );
-    }
-
-    fn check_mails_and_confirm_deletion(client: &Client, filemail_path: &Path, address: &str) {
-        let pattern = format!("{}/manage/([^ \t\n]*)", BASE_URI);
-        let token = pop_mail_capture_pattern(filemail_path, &pattern);
-        vks_manage_delete(client, &token, address);
-    }
-
-    fn pop_mail_capture_pattern(filemail_path: &Path, pattern: &str) -> String {
-        let mail_content = pop_mail(filemail_path).unwrap().unwrap();
-
-        let capture_re = regex::bytes::Regex::new(pattern).unwrap();
-        let capture_content = capture_re
-            .captures(mail_content.as_ref())
-            .unwrap()
-            .get(1)
-            .unwrap()
-            .as_bytes();
-        String::from_utf8_lossy(capture_content).to_string()
-    }
-
-    fn vks_publish_submit_multiple(client: &Client, data: &[u8]) {
-        let response = vks_publish_submit_response(client, data);
-        let status = response.status();
-        let response_body = response.into_string().unwrap();
-
-        assert_eq!(status, Status::Ok);
-        assert!(response_body.contains("you must upload them individually"));
-    }
-
-    fn vks_publish_submit_get_token(client: &Client, data: &[u8]) -> String {
-        let response = vks_publish_submit_response(client, data);
-        let status = response.status();
-        let response_body = response.into_string().unwrap();
-
-        let pattern = "name=\"token\" value=\"([^\"]*)\"";
-        let capture_re = regex::bytes::Regex::new(pattern).unwrap();
-        let capture_content = capture_re
-            .captures(response_body.as_bytes())
-            .unwrap()
-            .get(1)
-            .unwrap()
-            .as_bytes();
-        let token = String::from_utf8_lossy(capture_content).to_string();
-
-        assert_eq!(status, Status::Ok);
-        token
-    }
-
-    fn vks_publish_submit_response<'a>(client: &'a Client, data: &[u8]) -> LocalResponse<'a> {
-        let ct = ContentType::new("multipart", "form-data").with_params((
-            "boundary",
-            "---------------------------14733842173518794281682249499",
-        ));
-
-        let header = b"-----------------------------14733842173518794281682249499\r\n\
-              Content-Disposition: form-data; name=\"csrf\"\r\n\
-              \r\n\
-              \r\n\
-              -----------------------------14733842173518794281682249499\r\n\
-              Content-Disposition: form-data; name=\"keytext\"; filename=\".k\"\r\n\
-              Content-Type: application/octet-stream\r\n\
-              \r\n";
-        let footer = b"\r\n-----------------------------14733842173518794281682249499--";
-
-        let mut body = Vec::new();
-        body.extend_from_slice(header);
-        body.extend_from_slice(data);
-        body.extend_from_slice(footer);
-        client
-            .post("/upload/submit")
-            .header(ct)
-            .body(&body[..])
-            .dispatch()
-    }
-
-    fn vks_publish_shortcut_get_token(client: &Client, data: &[u8]) -> String {
-        let response = client.put("/").body(data).dispatch();
-        assert_eq!(response.status(), Status::Ok);
-        let response_body = response.into_string().unwrap();
-        assert!(response_body.contains("Key successfully uploaded"));
-
-        let pattern = format!("{}/upload/([^ \t\n]*)", BASE_URI);
-        let capture_re = regex::bytes::Regex::new(&pattern).unwrap();
-        let capture_content = capture_re
-            .captures(response_body.as_bytes())
-            .unwrap()
-            .get(1)
-            .unwrap()
-            .as_bytes();
-        String::from_utf8_lossy(capture_content).to_string()
-    }
-
-    fn vks_publish_json_get_token(client: &Client, data: &[u8]) -> String {
-        let response = client
-            .post("/vks/v1/upload")
-            .header(ContentType::JSON)
-            .body(format!(r#"{{ "keytext": "{}" }}"#, base64::encode(data)))
-            .dispatch();
-        let status = response.status();
-        let response_body = response.into_string().unwrap();
-        let result: vks_api::json::UploadResult = serde_json::from_str(&response_body).unwrap();
-
-        assert_eq!(status, Status::Ok);
-        result.token
-    }
-
-    fn vks_manage(client: &Client, search_term: &str) {
-        let encoded = ::url::form_urlencoded::Serializer::new(String::new())
-            .append_pair("search_term", search_term)
-            .finish();
-        let response = client
-            .post("/manage")
-            .header(ContentType::Form)
-            .body(encoded.as_bytes())
-            .dispatch();
-        assert_eq!(response.status(), Status::Ok);
-    }
-
-    fn vks_manage_delete(client: &Client, token: &str, address: &str) {
-        let encoded = ::url::form_urlencoded::Serializer::new(String::new())
-            .append_pair("token", token)
-            .append_pair("address", address)
-            .finish();
-        let response = client
-            .post("/manage/unpublish")
-            .header(ContentType::Form)
-            .body(encoded.as_bytes())
-            .dispatch();
-        assert_eq!(response.status(), Status::Ok);
     }
 }
