@@ -182,6 +182,9 @@ pub fn key_to_hkp_index(db: &rocket::State<Sqlite>, i18n: I18n, query: Query) ->
 
 #[cfg(test)]
 mod tests {
+    use super::super::tests::common::*;
+    use rstest::rstest;
+
     use rocket::http::ContentType;
     use rocket::http::Status;
 
@@ -190,8 +193,8 @@ mod tests {
     use crate::mail::pop_mail;
     use crate::web::tests::*;
 
-    #[test]
-    fn hkp() {
+    #[rstest]
+    fn hkp(base_uri: &str) {
         let (tmpdir, client) = client().unwrap();
         let filemail_into = tmpdir.path().join("filemail");
 
@@ -250,7 +253,7 @@ mod tests {
         check_mr_responses_by_fingerprint(&client, &tpk, 0);
 
         // And check that we can see the human-readable result page.
-        check_hr_responses_by_fingerprint(&client, &tpk, 0);
+        check_hr_responses_by_fingerprint(&client, &tpk, 0, base_uri);
 
         // Upload the same key again, make sure the welcome mail is not sent again
         let response = client
@@ -266,8 +269,8 @@ mod tests {
         assert_consistency(client.rocket());
     }
 
-    #[test]
-    fn hkp_add_two() {
+    #[rstest]
+    fn hkp_add_two(base_uri: &str) {
         let (tmpdir, client) = client().unwrap();
         let filemail_into = tmpdir.path().join("filemail");
 
@@ -325,8 +328,8 @@ mod tests {
 
         check_mr_responses_by_fingerprint(&client, &tpk_0, 0);
         check_mr_responses_by_fingerprint(&client, &tpk_1, 0);
-        check_hr_responses_by_fingerprint(&client, &tpk_0, 0);
-        check_hr_responses_by_fingerprint(&client, &tpk_1, 0);
+        check_hr_responses_by_fingerprint(&client, &tpk_0, 0, base_uri);
+        check_hr_responses_by_fingerprint(&client, &tpk_1, 0, base_uri);
 
         assert_consistency(client.rocket());
     }
