@@ -60,6 +60,7 @@ vergen = "3"
 walkdir = "2"
 zbase32 = "0.1"
 sequoia-openpgp = { version = "=1.17.0", default-features = false }
+rstest = ">= 0.26.1"
 
 [dependencies]
 hagrid-database = { workspace = true }
@@ -96,6 +97,7 @@ vergen = { workspace = true }
 
 [dev-dependencies]
 regex = { workspace = true }
+rstest = { workspace = true }
 
 [[bin]]
 name = "hagrid"
