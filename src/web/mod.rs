@@ -969,27 +969,6 @@ pub mod tests {
     }
 
     #[rstest]
-    #[case::delete_form_is_visible(
-        "/manage",
-        Status::Ok,
-        ContentType::HTML,
-        "any verified email address"
-    )]
-    fn basics(
-        #[from(client)] (_tmpdir, client): (TempDir, Client),
-        #[case] uri: &str,
-        #[case] status: Status,
-        #[case] content_type: ContentType,
-        #[case] page_text: &'static str,
-    ) {
-        let response = client.get(uri).dispatch();
-
-        assert_eq!(response.status(), status);
-        assert_eq!(response.content_type(), Some(content_type));
-        assert!(response.into_string().unwrap().contains(page_text));
-    }
-
-    #[rstest]
     fn basic_consistency(#[from(client)] (_tmpdir, client): (TempDir, Client)) {
         assert::assert_consistency(client.rocket());
     }
