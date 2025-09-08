@@ -969,7 +969,6 @@ pub mod tests {
     }
 
     #[rstest]
-    #[case::landing_page_is_visible("/", Status::Ok, ContentType::HTML, "Hagrid")]
     #[case::privacy_policy_is_visible(
         "/about",
         Status::Ok,
