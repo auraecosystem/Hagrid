@@ -107,4 +107,29 @@ mod tests {
             assert!(response.into_string().unwrap().contains(page_text));
         }
     }
+
+    mod get_about_api {
+        use super::*;
+
+        #[rstest]
+        #[case::api_docs_are_visible(
+            "/about/api",
+            Status::Ok,
+            ContentType::HTML,
+            "/vks/v1/by-keyid"
+        )]
+        fn basics(
+            #[from(client)] (_tmpdir, client): (TempDir, Client),
+            #[case] uri: &str,
+            #[case] status: Status,
+            #[case] content_type: ContentType,
+            #[case] page_text: &'static str,
+        ) {
+            let response = client.get(uri).dispatch();
+
+            assert_eq!(response.status(), status);
+            assert_eq!(response.content_type(), Some(content_type));
+            assert!(response.into_string().unwrap().contains(page_text));
+        }
+    }
 }

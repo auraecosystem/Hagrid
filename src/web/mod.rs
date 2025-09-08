@@ -969,7 +969,6 @@ pub mod tests {
     }
 
     #[rstest]
-    #[case::api_docs_are_visible("/about/api", Status::Ok, ContentType::HTML, "/vks/v1/by-keyid")]
     #[case::upload_form_is_visible("/upload", Status::Ok, ContentType::HTML, "upload")]
     #[case::delete_form_is_visible(
         "/manage",
