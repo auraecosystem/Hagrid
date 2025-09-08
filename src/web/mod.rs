@@ -811,9 +811,7 @@ pub mod tests {
     }
 
     #[rstest]
-    fn maintenance(#[from(client)] (tmpdir, client): (TempDir, Client)) {
-        let maintenance_text = "maintenance-message";
-
+    fn maintenance(#[from(client)] (tmpdir, client): (TempDir, Client), maintenance_text: &str) {
         let maintenance_path = tmpdir.path().join("maintenance");
         let mut file = File::create(&maintenance_path).unwrap();
         file.write_all(maintenance_text.as_bytes()).unwrap();

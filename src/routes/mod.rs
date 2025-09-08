@@ -207,6 +207,11 @@ pub mod tests {
             (tmpdir, client)
         }
 
+        #[fixture]
+        pub fn maintenance_text() -> &'static str {
+            "maintenance-message"
+        }
+
         pub mod assert {
             use ::rocket::http::{ContentType, Status};
             use ::rocket::local::blocking::LocalResponse;
