@@ -244,6 +244,23 @@ pub mod tests {
                 println!("{body}");
                 assert!(!body.contains(absent_page_text));
             }
+
+            pub mod maintenance {
+                use super::*;
+
+                pub fn check_maintenance(
+                    response: LocalResponse,
+                    content_type: ContentType,
+                    maintenance_text: &str,
+                ) {
+                    super::response(
+                        response,
+                        Status::ServiceUnavailable,
+                        content_type,
+                        maintenance_text,
+                    );
+                }
+            }
         }
     }
 
