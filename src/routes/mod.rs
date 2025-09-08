@@ -248,7 +248,7 @@ pub mod tests {
             pub mod maintenance {
                 use super::*;
 
-                pub fn check_maintenance(
+                pub fn response(
                     response: LocalResponse,
                     content_type: ContentType,
                     maintenance_text: &str,

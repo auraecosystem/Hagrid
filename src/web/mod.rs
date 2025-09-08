@@ -819,39 +819,39 @@ pub mod tests {
         file.write_all(maintenance_text.as_bytes()).unwrap();
 
         // Check that endpoints return a maintenance message
-        assert::maintenance::check_maintenance(
+        assert::maintenance::response(
             client.get("/upload").dispatch(),
             ContentType::HTML,
             maintenance_text,
         );
-        assert::maintenance::check_maintenance(
+        assert::maintenance::response(
             client.get("/manage").dispatch(),
             ContentType::HTML,
             maintenance_text,
         );
-        assert::maintenance::check_maintenance(
+        assert::maintenance::response(
             client.get("/verify").dispatch(),
             ContentType::HTML,
             maintenance_text,
         );
-        assert::maintenance::check_maintenance(
+        assert::maintenance::response(
             client.get("/pks/add").dispatch(),
             ContentType::Plain,
             maintenance_text,
         );
-        assert::maintenance::check_maintenance(
+        assert::maintenance::response(
             client.get("/vks/v1/upload").dispatch(),
             ContentType::JSON,
             maintenance_text,
         );
-        assert::maintenance::check_maintenance(
+        assert::maintenance::response(
             client.get("/vks/v1/request-verify").dispatch(),
             ContentType::JSON,
             maintenance_text,
         );
 
         // Extra check for the shortcut "PUT" endpoint
-        assert::maintenance::check_maintenance(
+        assert::maintenance::response(
             client.put("/").dispatch(),
             ContentType::Plain,
             maintenance_text,
