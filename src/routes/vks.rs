@@ -249,4 +249,21 @@ mod tests {
             );
         }
     }
+
+    mod get_search {
+        use super::*;
+
+        #[rstest]
+        fn not_supported_search_query(
+            #[from(client)] (_tmpdir, client): (TempDir, Client),
+            #[values("/search?q=0x1234abcd", "/search?q=1234abcd")] uri: &str,
+        ) {
+            assert::response(
+                client.get(uri).dispatch(),
+                Status::BadRequest,
+                ContentType::HTML,
+                "not supported",
+            );
+        }
+    }
 }

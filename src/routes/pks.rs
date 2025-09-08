@@ -122,3 +122,33 @@ pub fn pks_internal_index(
         Err(_) => MyResponse::bad_request_plain("Invalid search query!"),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use crate::routes::tests::common::*;
+    use rocket::http::{ContentType, Status};
+    use rocket::local::blocking::Client;
+    use rstest::rstest;
+    use tempfile::TempDir;
+
+    mod get_pks_lookup {
+        use super::*;
+
+        #[rstest]
+        fn not_supported_search_query(
+            #[from(client)] (_tmpdir, client): (TempDir, Client),
+            #[values(
+                "/pks/lookup?op=get&search=0x1234abcd",
+                "/pks/lookup?op=get&search=1234abcd"
+            )]
+            uri: &str,
+        ) {
+            assert::response(
+                client.get(uri).dispatch(),
+                Status::BadRequest,
+                ContentType::HTML,
+                "not supported",
+            );
+        }
+    }
+}

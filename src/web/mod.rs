@@ -300,7 +300,6 @@ pub mod tests {
     use ::rocket::http::Header;
     use ::rocket::http::Status;
     use ::rocket::local::blocking::Client;
-    use multipart::client::hyper::content_type;
     use std::fs;
     use std::fs::File;
     use std::io::Write;
@@ -1128,47 +1127,5 @@ pub mod tests {
 
         common::assert::check_mr_responses_by_fingerprint(&client, &tpk, 0);
         common::assert::check_null_responses_by_email(&client, cert_name);
-    }
-
-    /// Asserts that the given URI contains the search string.
-    #[rstest]
-    #[case::search_invalid(
-        "/search?q=0x1234abcd",
-        Status::BadRequest,
-        ContentType::HTML,
-        "not supported"
-    )]
-    #[case::search_invalid(
-        "/search?q=1234abcd",
-        Status::BadRequest,
-        ContentType::HTML,
-        "not supported"
-    )]
-    #[case::search_invalid(
-        "/pks/lookup?op=get&search=0x1234abcd",
-        Status::BadRequest,
-        ContentType::HTML,
-        "not supported"
-    )]
-    #[case::search_invalid(
-        "/pks/lookup?op=get&search=1234abcd",
-        Status::BadRequest,
-        ContentType::HTML,
-        "not supported"
-    )]
-    #[case::wkd_policy(
-        "/.well-known/openpgpkey/example.org/policy",
-        Status::Ok,
-        ContentType::Plain,
-        ""
-    )]
-    fn check_response(
-        #[from(client)] (_tmpdir, client): (TempDir, Client),
-        #[case] uri: &str,
-        #[case] status: Status,
-        #[case] content_type: ContentType,
-        #[case] needle: &str,
-    ) {
-        assert::response(client.get(uri).dispatch(), status, content_type, needle);
     }
 }
