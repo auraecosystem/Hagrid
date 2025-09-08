@@ -192,7 +192,7 @@ pub mod tests {
         }
 
         #[fixture]
-        pub fn rocket(
+        fn rocket(
             #[from(configuration)] (tmpdir, config): (TempDir, ::rocket::figment::Figment),
         ) -> (TempDir, ::rocket::Rocket<::rocket::Build>) {
             (tmpdir, configure_rocket(::rocket::custom(config)))
