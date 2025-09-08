@@ -300,6 +300,7 @@ pub mod tests {
     use ::rocket::http::Header;
     use ::rocket::http::Status;
     use ::rocket::local::blocking::Client;
+    use multipart::client::hyper::content_type;
     use std::fs;
     use std::fs::File;
     use std::io::Write;
@@ -509,15 +510,6 @@ pub mod tests {
                 );
 
                 check_index_response(client, &format!("/pks/lookup?op=index&search={}", fp), tpk);
-            }
-
-            /// Asserts that the given URI contains the search string.
-            pub fn check_response(client: &Client, uri: &str, status: Status, needle: &str) {
-                let response = client.get(uri).dispatch();
-                assert_eq!(response.status(), status);
-                let body = response.into_string().unwrap();
-                println!("{}", body);
-                assert!(body.contains(needle));
             }
 
             /// Asserts that the given URI returns human readable response
@@ -1140,25 +1132,43 @@ pub mod tests {
 
     /// Asserts that the given URI contains the search string.
     #[rstest]
-    #[case::search_invalid("/search?q=0x1234abcd", Status::BadRequest, "not supported")]
-    #[case::search_invalid("/search?q=1234abcd", Status::BadRequest, "not supported")]
+    #[case::search_invalid(
+        "/search?q=0x1234abcd",
+        Status::BadRequest,
+        ContentType::HTML,
+        "not supported"
+    )]
+    #[case::search_invalid(
+        "/search?q=1234abcd",
+        Status::BadRequest,
+        ContentType::HTML,
+        "not supported"
+    )]
     #[case::search_invalid(
         "/pks/lookup?op=get&search=0x1234abcd",
         Status::BadRequest,
+        ContentType::HTML,
         "not supported"
     )]
     #[case::search_invalid(
         "/pks/lookup?op=get&search=1234abcd",
         Status::BadRequest,
+        ContentType::HTML,
         "not supported"
     )]
-    #[case::wkd_policy("/.well-known/openpgpkey/example.org/policy", Status::Ok, "")]
+    #[case::wkd_policy(
+        "/.well-known/openpgpkey/example.org/policy",
+        Status::Ok,
+        ContentType::Plain,
+        ""
+    )]
     fn check_response(
         #[from(client)] (_tmpdir, client): (TempDir, Client),
         #[case] uri: &str,
         #[case] status: Status,
+        #[case] content_type: ContentType,
         #[case] needle: &str,
     ) {
-        common::assert::check_response(&client, uri, status, needle);
+        assert::response(client.get(uri).dispatch(), status, content_type, needle);
     }
 }

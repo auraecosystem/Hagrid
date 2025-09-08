@@ -221,11 +221,14 @@ pub mod tests {
                 response: LocalResponse,
                 status: Status,
                 content_type: ContentType,
-                present_page_text: &'static str,
+                present_page_text: &str,
             ) {
                 assert_eq!(response.status(), status);
                 assert_eq!(response.content_type(), Some(content_type));
-                assert!(response.into_string().unwrap().contains(present_page_text));
+
+                let body = response.into_string().unwrap();
+                println!("{body}");
+                assert!(body.contains(present_page_text));
             }
         }
     }
