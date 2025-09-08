@@ -39,6 +39,7 @@ pub fn stats(origin: RequestOrigin, i18n: I18n) -> MyResponse {
 
 #[cfg(test)]
 mod tests {
+    use crate::routes::tests::assert;
     use crate::web::tests::common::*;
     use ::rocket::http::{ContentType, Header, Status};
     use ::rocket::local::blocking::Client;
@@ -48,88 +49,64 @@ mod tests {
     mod get_about {
         use super::*;
 
+        const URI: &str = "/about";
+
         #[rstest]
-        fn about_translation(#[from(client)] (_tmpdir, client): (TempDir, Client)) {
-            // Check that we see the landing page.
-            let response = client
-                .get("/about")
-                .header(Header::new("Accept-Language", "de"))
-                .dispatch();
-            assert_eq!(response.status(), Status::Ok);
-            assert_eq!(response.content_type(), Some(ContentType::HTML));
+        fn landing_page_is_visible_with_translations(
+            #[from(client)] (_tmpdir, client): (TempDir, Client),
+        ) {
+            assert::response(
+                client
+                    .get(URI)
+                    .header(Header::new("Accept-Language", "de"))
+                    .dispatch(),
+                Status::Ok,
+                ContentType::HTML,
+                "Hagrid",
+            );
             // TODO check translation
-            assert!(response.into_string().unwrap().contains("Hagrid"));
         }
 
         #[rstest]
-        #[case::privacy_policy_is_visible(
-            "/about",
-            Status::Ok,
-            ContentType::HTML,
-            "distribution and discovery"
-        )]
-        fn basics(
-            #[from(client)] (_tmpdir, client): (TempDir, Client),
-            #[case] uri: &str,
-            #[case] status: Status,
-            #[case] content_type: ContentType,
-            #[case] page_text: &'static str,
-        ) {
-            let response = client.get(uri).dispatch();
-
-            assert_eq!(response.status(), status);
-            assert_eq!(response.content_type(), Some(content_type));
-            assert!(response.into_string().unwrap().contains(page_text));
+        fn privacy_policy_is_visible(#[from(client)] (_tmpdir, client): (TempDir, Client)) {
+            assert::response(
+                client.get(URI).dispatch(),
+                Status::Ok,
+                ContentType::HTML,
+                "distribution and discovery",
+            );
         }
     }
 
     mod get_about_privacy {
         use super::*;
 
-        #[rstest]
-        #[case::privacy_policy_is_visible(
-            "/about/privacy",
-            Status::Ok,
-            ContentType::HTML,
-            "Public Key Data"
-        )]
-        fn basics(
-            #[from(client)] (_tmpdir, client): (TempDir, Client),
-            #[case] uri: &str,
-            #[case] status: Status,
-            #[case] content_type: ContentType,
-            #[case] page_text: &'static str,
-        ) {
-            let response = client.get(uri).dispatch();
+        const URI: &str = "/about/privacy";
 
-            assert_eq!(response.status(), status);
-            assert_eq!(response.content_type(), Some(content_type));
-            assert!(response.into_string().unwrap().contains(page_text));
+        #[rstest]
+        fn privacy_policy_is_visible(#[from(client)] (_tmpdir, client): (TempDir, Client)) {
+            assert::response(
+                client.get(URI).dispatch(),
+                Status::Ok,
+                ContentType::HTML,
+                "Public Key Data",
+            );
         }
     }
 
     mod get_about_api {
         use super::*;
 
-        #[rstest]
-        #[case::api_docs_are_visible(
-            "/about/api",
-            Status::Ok,
-            ContentType::HTML,
-            "/vks/v1/by-keyid"
-        )]
-        fn basics(
-            #[from(client)] (_tmpdir, client): (TempDir, Client),
-            #[case] uri: &str,
-            #[case] status: Status,
-            #[case] content_type: ContentType,
-            #[case] page_text: &'static str,
-        ) {
-            let response = client.get(uri).dispatch();
+        const URI: &str = "/about/api";
 
-            assert_eq!(response.status(), status);
-            assert_eq!(response.content_type(), Some(content_type));
-            assert!(response.into_string().unwrap().contains(page_text));
+        #[rstest]
+        fn api_docs_are_visible(#[from(client)] (_tmpdir, client): (TempDir, Client)) {
+            assert::response(
+                client.get(URI).dispatch(),
+                Status::Ok,
+                ContentType::HTML,
+                "/vks/v1/by-keyid",
+            );
         }
     }
 }

@@ -67,3 +67,22 @@ pub fn routes() -> Vec<Route> {
         maintenance::maintenance_error_plain,
     ]
 }
+
+#[cfg(test)]
+pub mod tests {
+    pub mod assert {
+        use ::rocket::http::{ContentType, Status};
+        use ::rocket::local::blocking::LocalResponse;
+
+        pub fn response(
+            response: LocalResponse,
+            status: Status,
+            content_type: ContentType,
+            present_page_text: &'static str,
+        ) {
+            assert_eq!(response.status(), status);
+            assert_eq!(response.content_type(), Some(content_type));
+            assert!(response.into_string().unwrap().contains(present_page_text));
+        }
+    }
+}

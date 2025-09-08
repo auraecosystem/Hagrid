@@ -155,6 +155,7 @@ pub fn vks_manage_unpublish(
 
 #[cfg(test)]
 mod tests {
+    use crate::routes::tests::assert;
     use crate::web::tests::common::*;
     use ::rocket::http::{ContentType, Status};
     use ::rocket::local::blocking::Client;
@@ -164,25 +165,16 @@ mod tests {
     mod get_manage {
         use super::*;
 
-        #[rstest]
-        #[case::delete_form_is_visible(
-            "/manage",
-            Status::Ok,
-            ContentType::HTML,
-            "any verified email address"
-        )]
-        fn basics(
-            #[from(client)] (_tmpdir, client): (TempDir, Client),
-            #[case] uri: &str,
-            #[case] status: Status,
-            #[case] content_type: ContentType,
-            #[case] page_text: &'static str,
-        ) {
-            let response = client.get(uri).dispatch();
+        const URI: &str = "/manage";
 
-            assert_eq!(response.status(), status);
-            assert_eq!(response.content_type(), Some(content_type));
-            assert!(response.into_string().unwrap().contains(page_text));
+        #[rstest]
+        fn delete_form_is_visible(#[from(client)] (_tmpdir, client): (TempDir, Client)) {
+            assert::response(
+                client.get(URI).dispatch(),
+                Status::Ok,
+                ContentType::HTML,
+                "any verified email address",
+            );
         }
     }
 }
