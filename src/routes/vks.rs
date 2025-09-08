@@ -228,8 +228,7 @@ pub fn verify_confirm_form(origin: RequestOrigin, i18n: I18n, token: String) -> 
 
 #[cfg(test)]
 mod tests {
-    use crate::routes::tests::assert;
-    use crate::web::tests::common::*;
+    use crate::routes::tests::common::*;
     use ::rocket::http::{ContentType, Status};
     use ::rocket::local::blocking::Client;
     use rstest::rstest;

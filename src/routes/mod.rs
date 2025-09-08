@@ -70,19 +70,168 @@ pub fn routes() -> Vec<Route> {
 
 #[cfg(test)]
 pub mod tests {
-    pub mod assert {
-        use ::rocket::http::{ContentType, Status};
-        use ::rocket::local::blocking::LocalResponse;
+    use ::rocket::local::blocking::Client;
+    use common::*;
+    use rstest::rstest;
+    use tempfile::TempDir;
 
-        pub fn response(
-            response: LocalResponse,
-            status: Status,
-            content_type: ContentType,
-            present_page_text: &'static str,
-        ) {
-            assert_eq!(response.status(), status);
-            assert_eq!(response.content_type(), Some(content_type));
-            assert!(response.into_string().unwrap().contains(present_page_text));
+    pub mod common {
+        use crate::app::configure_rocket;
+        use ::rocket::local::blocking::Client;
+        use rstest::fixture;
+        use sequoia_openpgp::Cert;
+        use sequoia_openpgp::cert::CertBuilder;
+        use std::path::PathBuf;
+        use tempfile::{TempDir, tempdir};
+
+        /// Fake base URI to use in tests.
+        #[fixture]
+        pub fn base_uri() -> &'static str {
+            "http://local.connection"
         }
+
+        #[fixture]
+        pub fn base_uri_onion() -> &'static str {
+            "http://local.connection.onion"
+        }
+
+        #[fixture]
+        pub fn cert_name() -> &'static str {
+            "foo@invalid.example.com"
+        }
+
+        #[fixture]
+        pub fn alt_cert_name() -> &'static str {
+            "bar@invalid.example.com"
+        }
+
+        #[fixture]
+        pub fn cert<'a>(cert_name: &'a str) -> (&'a str, Cert) {
+            let (tpk, _) = CertBuilder::new()
+                .add_signing_subkey()
+                .add_transport_encryption_subkey()
+                .add_userid(cert_name)
+                .generate()
+                .unwrap();
+
+            (cert_name, tpk)
+        }
+
+        /// Creates a configuration and empty state dir for testing purposes.
+        ///
+        /// Note that you need to keep the returned TempDir alive for the
+        /// duration of your test.  To debug the test, mem::forget it to
+        /// prevent cleanup.
+        #[fixture]
+        pub fn configuration(
+            base_uri: &str,
+            base_uri_onion: &str,
+        ) -> (TempDir, ::rocket::figment::Figment) {
+            let root = tempdir().expect("valid temporary directory for configuration");
+
+            let filemail = root.path().join("filemail");
+            ::std::fs::create_dir_all(&filemail).expect("valid temporary directory for filemail");
+
+            let base_dir: PathBuf = root.path().into();
+
+            let config = ::rocket::Config::figment()
+                .select("staging")
+                .merge(("root", root.path()))
+                .merge((
+                    "template_dir",
+                    ::std::env::current_dir()
+                        .unwrap()
+                        .join("dist/templates")
+                        .to_str()
+                        .unwrap(),
+                ))
+                .merge((
+                    "email_template_dir",
+                    ::std::env::current_dir()
+                        .unwrap()
+                        .join("dist/email-templates")
+                        .to_str()
+                        .unwrap(),
+                ))
+                .merge((
+                    "assets_dir",
+                    ::std::env::current_dir()
+                        .unwrap()
+                        .join("dist/assets")
+                        .to_str()
+                        .unwrap(),
+                ))
+                .merge((
+                    "keys_internal_dir",
+                    base_dir.join("keys_internal").to_str().unwrap(),
+                ))
+                .merge((
+                    "keys_external_dir",
+                    base_dir.join("keys_external").to_str().unwrap(),
+                ))
+                .merge(("tmp_dir", base_dir.join("tmp").to_str().unwrap()))
+                .merge(("token_dir", base_dir.join("tokens").to_str().unwrap()))
+                .merge((
+                    "maintenance_file",
+                    base_dir.join("maintenance").to_str().unwrap(),
+                ))
+                .merge(("base-URI", base_uri))
+                .merge(("base-URI-Onion", base_uri_onion))
+                .merge(("from", "from@example.com"))
+                .merge(("token_secret", "hagrid"))
+                .merge(("token_validity", 3600u64))
+                .merge((
+                    "filemail_into",
+                    filemail
+                        .into_os_string()
+                        .into_string()
+                        .expect("path is valid UTF8"),
+                ));
+
+            (root, config)
+        }
+
+        #[fixture]
+        pub fn rocket(
+            #[from(configuration)] (tmpdir, config): (TempDir, ::rocket::figment::Figment),
+        ) -> (TempDir, ::rocket::Rocket<::rocket::Build>) {
+            (tmpdir, configure_rocket(::rocket::custom(config)))
+        }
+
+        #[fixture]
+        pub fn client(
+            #[from(rocket)] (tmpdir, rocket): (TempDir, ::rocket::Rocket<::rocket::Build>),
+        ) -> (TempDir, Client) {
+            let client = Client::untracked(rocket).expect("valid rocket instance");
+
+            (tmpdir, client)
+        }
+
+        pub mod assert {
+            use ::rocket::http::{ContentType, Status};
+            use ::rocket::local::blocking::LocalResponse;
+            use hagrid_database::{Database, Sqlite};
+
+            pub fn consistency(rocket: &::rocket::Rocket<::rocket::Orbit>) {
+                let db = rocket.state::<Sqlite>().unwrap();
+                db.check_consistency().unwrap();
+            }
+
+            pub fn response(
+                response: LocalResponse,
+                status: Status,
+                content_type: ContentType,
+                present_page_text: &'static str,
+            ) {
+                assert_eq!(response.status(), status);
+                assert_eq!(response.content_type(), Some(content_type));
+                assert!(response.into_string().unwrap().contains(present_page_text));
+            }
+        }
+    }
+
+    #[rstest]
+    fn basic_consistency(#[from(client)] (_tmpdir, client): (TempDir, Client)) {
+        assert::consistency(client.rocket());
     }
 }

@@ -189,7 +189,8 @@ mod tests {
     use ::rocket::http::Status;
 
     use crate::mail::pop_mail;
-    use crate::web::tests::common::*;
+    use crate::routes::tests::common::*;
+    use crate::web::tests::common;
     use sequoia_openpgp::Cert;
     use sequoia_openpgp::serialize::Serialize;
     use tempfile::TempDir;
@@ -247,14 +248,14 @@ mod tests {
         assert!(upload_mail.is_none());
 
         // We should not be able to look it up by email address.
-        assert::check_null_responses_by_email(&client, cert_name);
+        common::assert::check_null_responses_by_email(&client, cert_name);
 
         // And check that we can get it back via the machine readable
         // interface.
-        assert::check_mr_responses_by_fingerprint(&client, &tpk, 0);
+        common::assert::check_mr_responses_by_fingerprint(&client, &tpk, 0);
 
         // And check that we can see the human-readable result page.
-        assert::check_hr_responses_by_fingerprint(&client, &tpk, 0, base_uri);
+        common::assert::check_hr_responses_by_fingerprint(&client, &tpk, 0, base_uri);
 
         // Upload the same key again, make sure the welcome mail is not sent again
         let response = client
@@ -267,7 +268,7 @@ mod tests {
         let welcome_mail = pop_mail(filemail_into.as_path()).unwrap();
         assert!(welcome_mail.is_none());
 
-        assert::assert_consistency(client.rocket());
+        assert::consistency(client.rocket());
     }
 
     #[rstest]
@@ -329,11 +330,11 @@ mod tests {
         let upload_mail_1 = pop_mail(filemail_into.as_path()).unwrap();
         assert!(upload_mail_1.is_none());
 
-        assert::check_mr_responses_by_fingerprint(&client, &tpk_0, 0);
-        assert::check_mr_responses_by_fingerprint(&client, &tpk_1, 0);
-        assert::check_hr_responses_by_fingerprint(&client, &tpk_0, 0, base_uri);
-        assert::check_hr_responses_by_fingerprint(&client, &tpk_1, 0, base_uri);
+        common::assert::check_mr_responses_by_fingerprint(&client, &tpk_0, 0);
+        common::assert::check_mr_responses_by_fingerprint(&client, &tpk_1, 0);
+        common::assert::check_hr_responses_by_fingerprint(&client, &tpk_0, 0, base_uri);
+        common::assert::check_hr_responses_by_fingerprint(&client, &tpk_1, 0, base_uri);
 
-        assert::assert_consistency(client.rocket());
+        assert::consistency(client.rocket());
     }
 }

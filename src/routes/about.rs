@@ -39,8 +39,7 @@ pub fn stats(origin: RequestOrigin, i18n: I18n) -> MyResponse {
 
 #[cfg(test)]
 mod tests {
-    use crate::routes::tests::assert;
-    use crate::web::tests::common::*;
+    use crate::routes::tests::common::*;
     use ::rocket::http::{ContentType, Header, Status};
     use ::rocket::local::blocking::Client;
     use rstest::rstest;

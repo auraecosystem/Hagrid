@@ -311,155 +311,18 @@ pub mod tests {
     use crate::mail::pop_mail;
     use rstest::rstest;
 
-    use common::*;
+    use crate::routes::tests::common::*;
 
     pub mod common {
-        use crate::app::configure_rocket;
-        use ::rocket::local::blocking::Client;
-        use rstest::fixture;
-        use sequoia_openpgp::Cert;
-        use sequoia_openpgp::cert::CertBuilder;
-        use std::path::PathBuf;
-        use tempfile::{TempDir, tempdir};
-
-        /// Fake base URI to use in tests.
-        #[fixture]
-        pub fn base_uri() -> &'static str {
-            "http://local.connection"
-        }
-
-        #[fixture]
-        pub fn base_uri_onion() -> &'static str {
-            "http://local.connection.onion"
-        }
-
-        #[fixture]
-        pub fn cert_name() -> &'static str {
-            "foo@invalid.example.com"
-        }
-
-        #[fixture]
-        pub fn alt_cert_name() -> &'static str {
-            "bar@invalid.example.com"
-        }
-
-        #[fixture]
-        pub fn cert<'a>(cert_name: &'a str) -> (&'a str, Cert) {
-            let (tpk, _) = CertBuilder::new()
-                .add_signing_subkey()
-                .add_transport_encryption_subkey()
-                .add_userid(cert_name)
-                .generate()
-                .unwrap();
-
-            (cert_name, tpk)
-        }
-
-        /// Creates a configuration and empty state dir for testing purposes.
-        ///
-        /// Note that you need to keep the returned TempDir alive for the
-        /// duration of your test.  To debug the test, mem::forget it to
-        /// prevent cleanup.
-        #[fixture]
-        pub fn configuration(
-            base_uri: &str,
-            base_uri_onion: &str,
-        ) -> (TempDir, ::rocket::figment::Figment) {
-            let root = tempdir().expect("valid temporary directory for configuration");
-
-            let filemail = root.path().join("filemail");
-            ::std::fs::create_dir_all(&filemail).expect("valid temporary directory for filemail");
-
-            let base_dir: PathBuf = root.path().into();
-
-            let config = ::rocket::Config::figment()
-                .select("staging")
-                .merge(("root", root.path()))
-                .merge((
-                    "template_dir",
-                    ::std::env::current_dir()
-                        .unwrap()
-                        .join("dist/templates")
-                        .to_str()
-                        .unwrap(),
-                ))
-                .merge((
-                    "email_template_dir",
-                    ::std::env::current_dir()
-                        .unwrap()
-                        .join("dist/email-templates")
-                        .to_str()
-                        .unwrap(),
-                ))
-                .merge((
-                    "assets_dir",
-                    ::std::env::current_dir()
-                        .unwrap()
-                        .join("dist/assets")
-                        .to_str()
-                        .unwrap(),
-                ))
-                .merge((
-                    "keys_internal_dir",
-                    base_dir.join("keys_internal").to_str().unwrap(),
-                ))
-                .merge((
-                    "keys_external_dir",
-                    base_dir.join("keys_external").to_str().unwrap(),
-                ))
-                .merge(("tmp_dir", base_dir.join("tmp").to_str().unwrap()))
-                .merge(("token_dir", base_dir.join("tokens").to_str().unwrap()))
-                .merge((
-                    "maintenance_file",
-                    base_dir.join("maintenance").to_str().unwrap(),
-                ))
-                .merge(("base-URI", base_uri))
-                .merge(("base-URI-Onion", base_uri_onion))
-                .merge(("from", "from@example.com"))
-                .merge(("token_secret", "hagrid"))
-                .merge(("token_validity", 3600u64))
-                .merge((
-                    "filemail_into",
-                    filemail
-                        .into_os_string()
-                        .into_string()
-                        .expect("path is valid UTF8"),
-                ));
-
-            (root, config)
-        }
-
-        #[fixture]
-        pub fn rocket(
-            #[from(configuration)] (tmpdir, config): (TempDir, ::rocket::figment::Figment),
-        ) -> (TempDir, ::rocket::Rocket<::rocket::Build>) {
-            (tmpdir, configure_rocket(::rocket::custom(config)))
-        }
-
-        #[fixture]
-        pub fn client(
-            #[from(rocket)] (tmpdir, rocket): (TempDir, ::rocket::Rocket<::rocket::Build>),
-        ) -> (TempDir, Client) {
-            let client = Client::untracked(rocket).expect("valid rocket instance");
-
-            (tmpdir, client)
-        }
-
         pub mod assert {
             use crate::mail::pop_mail;
             use crate::web::vks_api;
-            use hagrid_database::{Database, Sqlite};
             use rocket::http::{ContentType, Header, Status};
             use rocket::local::blocking::{Client, LocalResponse};
             use sequoia_openpgp::Cert;
             use sequoia_openpgp::parse::Parse;
             use std::path::Path;
             use std::time::SystemTime;
-
-            pub fn assert_consistency(rocket: &::rocket::Rocket<::rocket::Orbit>) {
-                let db = rocket.state::<Sqlite>().unwrap();
-                db.check_consistency().unwrap();
-            }
 
             pub fn check_maintenance(client: &Client, uri: &str, content_type: ContentType) {
                 let response = client.get(uri).dispatch();
@@ -969,23 +832,18 @@ pub mod tests {
     }
 
     #[rstest]
-    fn basic_consistency(#[from(client)] (_tmpdir, client): (TempDir, Client)) {
-        assert::assert_consistency(client.rocket());
-    }
-
-    #[rstest]
     fn maintenance(#[from(client)] (tmpdir, client): (TempDir, Client)) {
         let maintenance_path = tmpdir.path().join("maintenance");
         let mut file = File::create(&maintenance_path).unwrap();
         file.write_all(b"maintenance-message").unwrap();
 
         // Check that endpoints return a maintenance message
-        assert::check_maintenance(&client, "/upload", ContentType::HTML);
-        assert::check_maintenance(&client, "/manage", ContentType::HTML);
-        assert::check_maintenance(&client, "/verify", ContentType::HTML);
-        assert::check_maintenance(&client, "/pks/add", ContentType::Plain);
-        assert::check_maintenance(&client, "/vks/v1/upload", ContentType::JSON);
-        assert::check_maintenance(&client, "/vks/v1/request-verify", ContentType::JSON);
+        common::assert::check_maintenance(&client, "/upload", ContentType::HTML);
+        common::assert::check_maintenance(&client, "/manage", ContentType::HTML);
+        common::assert::check_maintenance(&client, "/verify", ContentType::HTML);
+        common::assert::check_maintenance(&client, "/pks/add", ContentType::Plain);
+        common::assert::check_maintenance(&client, "/vks/v1/upload", ContentType::JSON);
+        common::assert::check_maintenance(&client, "/vks/v1/request-verify", ContentType::JSON);
 
         // Extra check for the shortcut "PUT" endpoint
         let response = client.put("/").dispatch();
@@ -1023,36 +881,43 @@ pub mod tests {
         // Upload generated key.
         let mut tpk_serialized = Vec::new();
         tpk.serialize(&mut tpk_serialized).unwrap();
-        let token = assert::vks_publish_submit_get_token(&client, &tpk_serialized);
+        let token = common::assert::vks_publish_submit_get_token(&client, &tpk_serialized);
 
         // Prior to email confirmation, we should not be able to look
         // it up by email address.
-        assert::check_null_responses_by_email(&client, cert_name);
+        common::assert::check_null_responses_by_email(&client, cert_name);
 
         // And check that we can get it back via the machine readable
         // interface.
-        assert::check_mr_responses_by_fingerprint(&client, &tpk, 0);
+        common::assert::check_mr_responses_by_fingerprint(&client, &tpk, 0);
 
         // And check that we can see the human-readable result page.
-        assert::check_hr_responses_by_fingerprint(&client, &tpk, 0, base_uri);
+        common::assert::check_hr_responses_by_fingerprint(&client, &tpk, 0, base_uri);
 
         // Check the verification link
-        assert::check_verify_link(&client, &token, cert_name, "");
+        common::assert::check_verify_link(&client, &token, cert_name, "");
 
         // Now check for the verification mail.
-        assert::check_mails_and_verify_email(&client, filemail_into.as_path(), base_uri);
+        common::assert::check_mails_and_verify_email(&client, filemail_into.as_path(), base_uri);
 
         // Now lookups using the mail address should work.
-        assert::check_responses_by_email(&client, cert_name, &tpk, 1, base_uri, base_uri_onion);
+        common::assert::check_responses_by_email(
+            &client,
+            cert_name,
+            &tpk,
+            1,
+            base_uri,
+            base_uri_onion,
+        );
 
         // And check that we can see the human-readable result page.
-        assert::check_hr_responses_by_fingerprint(&client, &tpk, 1, base_uri);
+        common::assert::check_hr_responses_by_fingerprint(&client, &tpk, 1, base_uri);
 
         // Request deletion of the binding.
-        assert::vks_manage(&client, cert_name);
+        common::assert::vks_manage(&client, cert_name);
 
         // Confirm deletion.
-        assert::check_mails_and_confirm_deletion(
+        common::assert::check_mails_and_confirm_deletion(
             &client,
             filemail_into.as_path(),
             cert_name,
@@ -1061,15 +926,15 @@ pub mod tests {
 
         // Now, we should no longer be able to look it up by email
         // address.
-        assert::check_null_responses_by_email(&client, cert_name);
+        common::assert::check_null_responses_by_email(&client, cert_name);
 
         // But lookup by fingerprint should still work.
-        assert::check_mr_responses_by_fingerprint(&client, &tpk, 0);
+        common::assert::check_mr_responses_by_fingerprint(&client, &tpk, 0);
 
         // And check that we can see the human-readable result page.
-        assert::check_hr_responses_by_fingerprint(&client, &tpk, 0, base_uri);
+        common::assert::check_hr_responses_by_fingerprint(&client, &tpk, 0, base_uri);
 
-        assert::assert_consistency(client.rocket());
+        assert::consistency(client.rocket());
     }
 
     #[rstest]
@@ -1082,9 +947,9 @@ pub mod tests {
         // Upload it generated key.
         let mut tpk_serialized = Vec::new();
         tpk.serialize(&mut tpk_serialized).unwrap();
-        let token = assert::vks_publish_submit_get_token(&client, &tpk_serialized);
+        let token = common::assert::vks_publish_submit_get_token(&client, &tpk_serialized);
 
-        assert::check_verify_link(&client, &token, cert_name, "de");
+        common::assert::check_verify_link(&client, &token, cert_name, "de");
         let mail_content = pop_mail(&filemail_into).unwrap().unwrap();
         assert!(mail_content.contains("Dies ist eine automatisierte Nachricht"));
         assert!(mail_content.contains("Subject: =?utf-8?b?QmVzdMOkdGlnZQ==?= foo@invalid.example.com \n =?utf-8?b?ZsO8cg==?= deinen =?utf-8?b?U2NobMO8c3NlbA==?= auf \n local.connection"));
@@ -1103,21 +968,21 @@ pub mod tests {
         let mut tpk_serialized = Vec::new();
         tpk_0.serialize(&mut tpk_serialized).unwrap();
         tpk_1.serialize(&mut tpk_serialized).unwrap();
-        assert::vks_publish_submit_multiple(&client, &tpk_serialized);
+        common::assert::vks_publish_submit_multiple(&client, &tpk_serialized);
 
         // Prior to email confirmation, we should not be able to look
         // them up by email address.
-        assert::check_null_responses_by_email(&client, cert_name_0);
-        assert::check_null_responses_by_email(&client, cert_name_1);
+        common::assert::check_null_responses_by_email(&client, cert_name_0);
+        common::assert::check_null_responses_by_email(&client, cert_name_1);
 
         // And check that we can get them back via the machine readable
         // interface.
-        assert::check_mr_responses_by_fingerprint(&client, &tpk_0, 0);
-        assert::check_mr_responses_by_fingerprint(&client, &tpk_1, 0);
+        common::assert::check_mr_responses_by_fingerprint(&client, &tpk_0, 0);
+        common::assert::check_mr_responses_by_fingerprint(&client, &tpk_1, 0);
 
         // And check that we can see the human-readable result page.
-        assert::check_hr_responses_by_fingerprint(&client, &tpk_0, 0, base_uri);
-        assert::check_hr_responses_by_fingerprint(&client, &tpk_1, 0, base_uri);
+        common::assert::check_hr_responses_by_fingerprint(&client, &tpk_0, 0, base_uri);
+        common::assert::check_hr_responses_by_fingerprint(&client, &tpk_1, 0, base_uri);
     }
 
     #[rstest]
@@ -1135,63 +1000,87 @@ pub mod tests {
         // Upload generated keys.
         let mut tpk_serialized_1 = Vec::new();
         tpk_1.serialize(&mut tpk_serialized_1).unwrap();
-        let token_1 = assert::vks_publish_submit_get_token(&client, &tpk_serialized_1);
+        let token_1 = common::assert::vks_publish_submit_get_token(&client, &tpk_serialized_1);
 
         let mut tpk_serialized_2 = Vec::new();
         tpk_2.serialize(&mut tpk_serialized_2).unwrap();
-        let token_2 = assert::vks_publish_json_get_token(&client, &tpk_serialized_2);
+        let token_2 = common::assert::vks_publish_json_get_token(&client, &tpk_serialized_2);
 
         // Prior to email confirmation, we should not be able to look
         // them up by email address.
-        assert::check_null_responses_by_email(&client, cert_name_1);
-        assert::check_null_responses_by_email(&client, cert_name_2);
+        common::assert::check_null_responses_by_email(&client, cert_name_1);
+        common::assert::check_null_responses_by_email(&client, cert_name_2);
 
         // And check that we can get them back via the machine readable
         // interface.
-        assert::check_mr_responses_by_fingerprint(&client, &tpk_1, 0);
-        assert::check_mr_responses_by_fingerprint(&client, &tpk_2, 0);
+        common::assert::check_mr_responses_by_fingerprint(&client, &tpk_1, 0);
+        common::assert::check_mr_responses_by_fingerprint(&client, &tpk_2, 0);
 
         // And check that we can see the human-readable result page.
-        assert::check_hr_responses_by_fingerprint(&client, &tpk_1, 0, base_uri);
-        assert::check_hr_responses_by_fingerprint(&client, &tpk_2, 0, base_uri);
+        common::assert::check_hr_responses_by_fingerprint(&client, &tpk_1, 0, base_uri);
+        common::assert::check_hr_responses_by_fingerprint(&client, &tpk_2, 0, base_uri);
 
         // Check the verification link
-        assert::check_verify_link(&client, &token_1, cert_name_1, "");
-        assert::check_verify_link_json(&client, &token_2, cert_name_2);
+        common::assert::check_verify_link(&client, &token_1, cert_name_1, "");
+        common::assert::check_verify_link_json(&client, &token_2, cert_name_2);
 
         // Now check for the verification mails.
-        assert::check_mails_and_verify_email(&client, &filemail_into, base_uri);
-        assert::check_mails_and_verify_email(&client, &filemail_into, base_uri);
+        common::assert::check_mails_and_verify_email(&client, &filemail_into, base_uri);
+        common::assert::check_mails_and_verify_email(&client, &filemail_into, base_uri);
 
         // Now lookups using the mail address should work.
-        assert::check_responses_by_email(&client, cert_name_1, &tpk_1, 1, base_uri, base_uri_onion);
-        assert::check_responses_by_email(&client, cert_name_2, &tpk_2, 1, base_uri, base_uri_onion);
+        common::assert::check_responses_by_email(
+            &client,
+            cert_name_1,
+            &tpk_1,
+            1,
+            base_uri,
+            base_uri_onion,
+        );
+        common::assert::check_responses_by_email(
+            &client,
+            cert_name_2,
+            &tpk_2,
+            1,
+            base_uri,
+            base_uri_onion,
+        );
 
         // Request deletion of the bindings.
-        assert::vks_manage(&client, cert_name_1);
-        assert::check_mails_and_confirm_deletion(&client, &filemail_into, cert_name_1, base_uri);
-        assert::vks_manage(&client, cert_name_2);
-        assert::check_mails_and_confirm_deletion(&client, &filemail_into, cert_name_2, base_uri);
+        common::assert::vks_manage(&client, cert_name_1);
+        common::assert::check_mails_and_confirm_deletion(
+            &client,
+            &filemail_into,
+            cert_name_1,
+            base_uri,
+        );
+        common::assert::vks_manage(&client, cert_name_2);
+        common::assert::check_mails_and_confirm_deletion(
+            &client,
+            &filemail_into,
+            cert_name_2,
+            base_uri,
+        );
 
         // Now, we should no longer be able to look it up by email
         // address.
-        assert::check_null_responses_by_email(&client, cert_name_1);
-        assert::check_null_responses_by_email(&client, cert_name_2);
+        common::assert::check_null_responses_by_email(&client, cert_name_1);
+        common::assert::check_null_responses_by_email(&client, cert_name_2);
 
         // But lookup by fingerprint should still work.
-        assert::check_mr_responses_by_fingerprint(&client, &tpk_1, 0);
-        assert::check_mr_responses_by_fingerprint(&client, &tpk_2, 0);
+        common::assert::check_mr_responses_by_fingerprint(&client, &tpk_1, 0);
+        common::assert::check_mr_responses_by_fingerprint(&client, &tpk_2, 0);
 
         // And check that we can see the human-readable result page.
-        assert::check_hr_responses_by_fingerprint(&client, &tpk_1, 0, base_uri);
-        assert::check_hr_responses_by_fingerprint(&client, &tpk_2, 0, base_uri);
+        common::assert::check_hr_responses_by_fingerprint(&client, &tpk_1, 0, base_uri);
+        common::assert::check_hr_responses_by_fingerprint(&client, &tpk_2, 0, base_uri);
 
-        assert::assert_consistency(client.rocket());
+        assert::consistency(client.rocket());
     }
 
     #[rstest]
     fn upload_no_key(#[from(client)] (_tmpdir, client): (TempDir, Client)) {
-        let response = assert::vks_publish_submit_response(&client, b"");
+        let response = common::assert::vks_publish_submit_response(&client, b"");
 
         assert_eq!(response.status(), Status::BadRequest);
     }
@@ -1207,7 +1096,7 @@ pub mod tests {
         // Upload generated key.
         let mut tpk_serialized = Vec::new();
         tpk.serialize(&mut tpk_serialized).unwrap();
-        let token = assert::vks_publish_submit_get_token(&client, &tpk_serialized);
+        let token = common::assert::vks_publish_submit_get_token(&client, &tpk_serialized);
 
         // Check the verification link
         let encoded = ::url::form_urlencoded::Serializer::new(String::new())
@@ -1225,12 +1114,12 @@ pub mod tests {
 
         // Now check for the verification mail.
         let pattern = format!("{}(/verify/[^ \t\n]*)", base_uri_onion);
-        let confirm_uri = assert::pop_mail_capture_pattern(&filemail_into, &pattern);
+        let confirm_uri = common::assert::pop_mail_capture_pattern(&filemail_into, &pattern);
 
         let response = client.get(&confirm_uri).dispatch();
         assert_eq!(response.status(), Status::Ok);
 
-        assert::assert_consistency(client.rocket());
+        assert::consistency(client.rocket());
     }
 
     #[rstest]
@@ -1242,10 +1131,11 @@ pub mod tests {
         let mut tpk_serialized = Vec::new();
         tpk.serialize(&mut tpk_serialized).unwrap();
 
-        let _token = assert::vks_publish_shortcut_get_token(&client, &tpk_serialized, base_uri);
+        let _token =
+            common::assert::vks_publish_shortcut_get_token(&client, &tpk_serialized, base_uri);
 
-        assert::check_mr_responses_by_fingerprint(&client, &tpk, 0);
-        assert::check_null_responses_by_email(&client, cert_name);
+        common::assert::check_mr_responses_by_fingerprint(&client, &tpk, 0);
+        common::assert::check_null_responses_by_email(&client, cert_name);
     }
 
     /// Asserts that the given URI contains the search string.
@@ -1269,6 +1159,6 @@ pub mod tests {
         #[case] status: Status,
         #[case] needle: &str,
     ) {
-        assert::check_response(&client, uri, status, needle);
+        common::assert::check_response(&client, uri, status, needle);
     }
 }
