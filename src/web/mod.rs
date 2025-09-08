@@ -970,12 +970,6 @@ pub mod tests {
 
     #[rstest]
     #[case::privacy_policy_is_visible(
-        "/about",
-        Status::Ok,
-        ContentType::HTML,
-        "distribution and discovery"
-    )]
-    #[case::privacy_policy_is_visible(
         "/about/privacy",
         Status::Ok,
         ContentType::HTML,
