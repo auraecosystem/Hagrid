@@ -324,15 +324,16 @@ pub mod tests {
             use std::path::Path;
             use std::time::SystemTime;
 
-            pub fn check_maintenance(client: &Client, uri: &str, content_type: ContentType) {
-                let response = client.get(uri).dispatch();
-                assert_eq!(response.status(), Status::ServiceUnavailable);
-                assert_eq!(response.content_type(), Some(content_type));
-                assert!(
-                    response
-                        .into_string()
-                        .unwrap()
-                        .contains("maintenance-message")
+            pub fn check_maintenance(
+                response: LocalResponse,
+                content_type: ContentType,
+                maintenance_text: &str,
+            ) {
+                crate::routes::tests::common::assert::response(
+                    response,
+                    Status::ServiceUnavailable,
+                    content_type,
+                    maintenance_text,
                 );
             }
 
@@ -824,39 +825,59 @@ pub mod tests {
 
     #[rstest]
     fn maintenance(#[from(client)] (tmpdir, client): (TempDir, Client)) {
+        let maintenance_text = "maintenance-message";
+
         let maintenance_path = tmpdir.path().join("maintenance");
         let mut file = File::create(&maintenance_path).unwrap();
-        file.write_all(b"maintenance-message").unwrap();
+        file.write_all(maintenance_text.as_bytes()).unwrap();
 
         // Check that endpoints return a maintenance message
-        common::assert::check_maintenance(&client, "/upload", ContentType::HTML);
-        common::assert::check_maintenance(&client, "/manage", ContentType::HTML);
-        common::assert::check_maintenance(&client, "/verify", ContentType::HTML);
-        common::assert::check_maintenance(&client, "/pks/add", ContentType::Plain);
-        common::assert::check_maintenance(&client, "/vks/v1/upload", ContentType::JSON);
-        common::assert::check_maintenance(&client, "/vks/v1/request-verify", ContentType::JSON);
+        common::assert::check_maintenance(
+            client.get("/upload").dispatch(),
+            ContentType::HTML,
+            maintenance_text,
+        );
+        common::assert::check_maintenance(
+            client.get("/manage").dispatch(),
+            ContentType::HTML,
+            maintenance_text,
+        );
+        common::assert::check_maintenance(
+            client.get("/verify").dispatch(),
+            ContentType::HTML,
+            maintenance_text,
+        );
+        common::assert::check_maintenance(
+            client.get("/pks/add").dispatch(),
+            ContentType::Plain,
+            maintenance_text,
+        );
+        common::assert::check_maintenance(
+            client.get("/vks/v1/upload").dispatch(),
+            ContentType::JSON,
+            maintenance_text,
+        );
+        common::assert::check_maintenance(
+            client.get("/vks/v1/request-verify").dispatch(),
+            ContentType::JSON,
+            maintenance_text,
+        );
 
         // Extra check for the shortcut "PUT" endpoint
-        let response = client.put("/").dispatch();
-        assert_eq!(response.status(), Status::ServiceUnavailable);
-        assert_eq!(response.content_type(), Some(ContentType::Plain));
-        assert!(
-            response
-                .into_string()
-                .unwrap()
-                .contains("maintenance-message")
+        common::assert::check_maintenance(
+            client.put("/").dispatch(),
+            ContentType::Plain,
+            maintenance_text,
         );
 
         fs::remove_file(&maintenance_path).unwrap();
+
         // Check that we see the upload form.
-        let response = client.get("/upload").dispatch();
-        assert_eq!(response.status(), Status::Ok);
-        assert_eq!(response.content_type(), Some(ContentType::HTML));
-        assert!(
-            !response
-                .into_string()
-                .unwrap()
-                .contains("maintenance-message")
+        assert::response_does_not_contain_text(
+            client.get("/upload").dispatch(),
+            Status::Ok,
+            ContentType::HTML,
+            maintenance_text,
         );
     }
 

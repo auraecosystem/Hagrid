@@ -230,6 +230,20 @@ pub mod tests {
                 println!("{body}");
                 assert!(body.contains(present_page_text));
             }
+
+            pub fn response_does_not_contain_text(
+                response: LocalResponse,
+                status: Status,
+                content_type: ContentType,
+                absent_page_text: &str,
+            ) {
+                assert_eq!(response.status(), status);
+                assert_eq!(response.content_type(), Some(content_type));
+
+                let body = response.into_string().unwrap();
+                println!("{body}");
+                assert!(!body.contains(absent_page_text));
+            }
         }
     }
 
