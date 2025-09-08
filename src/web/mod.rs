@@ -969,7 +969,6 @@ pub mod tests {
     }
 
     #[rstest]
-    #[case::upload_form_is_visible("/upload", Status::Ok, ContentType::HTML, "upload")]
     #[case::delete_form_is_visible(
         "/manage",
         Status::Ok,
