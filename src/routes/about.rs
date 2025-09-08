@@ -36,3 +36,29 @@ pub fn apidoc(origin: RequestOrigin, i18n: I18n) -> MyResponse {
 pub fn stats(origin: RequestOrigin, i18n: I18n) -> MyResponse {
     MyResponse::ok_bare("about/stats", i18n, origin)
 }
+
+#[cfg(test)]
+mod tests {
+    use crate::web::tests::common::*;
+    use ::rocket::http::{ContentType, Header, Status};
+    use ::rocket::local::blocking::Client;
+    use rstest::rstest;
+    use tempfile::TempDir;
+
+    mod get_about {
+        use super::*;
+
+        #[rstest]
+        fn about_translation(#[from(client)] (_tmpdir, client): (TempDir, Client)) {
+            // Check that we see the landing page.
+            let response = client
+                .get("/about")
+                .header(Header::new("Accept-Language", "de"))
+                .dispatch();
+            assert_eq!(response.status(), Status::Ok);
+            assert_eq!(response.content_type(), Some(ContentType::HTML));
+            // TODO check translation
+            assert!(response.into_string().unwrap().contains("Hagrid"));
+        }
+    }
+}

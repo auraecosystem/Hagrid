@@ -969,19 +969,6 @@ pub mod tests {
     }
 
     #[rstest]
-    fn about_translation(#[from(client)] (_tmpdir, client): (TempDir, Client)) {
-        // Check that we see the landing page.
-        let response = client
-            .get("/about")
-            .header(Header::new("Accept-Language", "de"))
-            .dispatch();
-        assert_eq!(response.status(), Status::Ok);
-        assert_eq!(response.content_type(), Some(ContentType::HTML));
-        // TODO check translation
-        assert!(response.into_string().unwrap().contains("Hagrid"));
-    }
-
-    #[rstest]
     #[case::landing_page_is_visible("/", Status::Ok, ContentType::HTML, "Hagrid")]
     #[case::privacy_policy_is_visible(
         "/about",
