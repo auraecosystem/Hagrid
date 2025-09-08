@@ -982,53 +982,43 @@ pub mod tests {
     }
 
     #[rstest]
-    fn basics(#[from(client)] (_tmpdir, client): (TempDir, Client)) {
-        // Check that we see the landing page.
-        let response = client.get("/").dispatch();
-        assert_eq!(response.status(), Status::Ok);
-        assert_eq!(response.content_type(), Some(ContentType::HTML));
-        assert!(response.into_string().unwrap().contains("Hagrid"));
+    #[case::landing_page_is_visible("/", Status::Ok, ContentType::HTML, "Hagrid")]
+    #[case::privacy_policy_is_visible(
+        "/about",
+        Status::Ok,
+        ContentType::HTML,
+        "distribution and discovery"
+    )]
+    #[case::privacy_policy_is_visible(
+        "/about/privacy",
+        Status::Ok,
+        ContentType::HTML,
+        "Public Key Data"
+    )]
+    #[case::api_docs_are_visible("/about/api", Status::Ok, ContentType::HTML, "/vks/v1/by-keyid")]
+    #[case::upload_form_is_visible("/upload", Status::Ok, ContentType::HTML, "upload")]
+    #[case::delete_form_is_visible(
+        "/manage",
+        Status::Ok,
+        ContentType::HTML,
+        "any verified email address"
+    )]
+    fn basics(
+        #[from(client)] (_tmpdir, client): (TempDir, Client),
+        #[case] uri: &str,
+        #[case] status: Status,
+        #[case] content_type: ContentType,
+        #[case] page_text: &'static str,
+    ) {
+        let response = client.get(uri).dispatch();
 
-        // Check that we see the privacy policy.
-        let response = client.get("/about").dispatch();
-        assert_eq!(response.status(), Status::Ok);
-        assert_eq!(response.content_type(), Some(ContentType::HTML));
-        assert!(
-            response
-                .into_string()
-                .unwrap()
-                .contains("distribution and discovery")
-        );
+        assert_eq!(response.status(), status);
+        assert_eq!(response.content_type(), Some(content_type));
+        assert!(response.into_string().unwrap().contains(page_text));
+    }
 
-        // Check that we see the privacy policy.
-        let response = client.get("/about/privacy").dispatch();
-        assert_eq!(response.status(), Status::Ok);
-        assert_eq!(response.content_type(), Some(ContentType::HTML));
-        assert!(response.into_string().unwrap().contains("Public Key Data"));
-
-        // Check that we see the API docs.
-        let response = client.get("/about/api").dispatch();
-        assert_eq!(response.status(), Status::Ok);
-        assert_eq!(response.content_type(), Some(ContentType::HTML));
-        assert!(response.into_string().unwrap().contains("/vks/v1/by-keyid"));
-
-        // Check that we see the upload form.
-        let response = client.get("/upload").dispatch();
-        assert_eq!(response.status(), Status::Ok);
-        assert_eq!(response.content_type(), Some(ContentType::HTML));
-        assert!(response.into_string().unwrap().contains("upload"));
-
-        // Check that we see the deletion form.
-        let response = client.get("/manage").dispatch();
-        assert_eq!(response.status(), Status::Ok);
-        assert_eq!(response.content_type(), Some(ContentType::HTML));
-        assert!(
-            response
-                .into_string()
-                .unwrap()
-                .contains("any verified email address")
-        );
-
+    #[rstest]
+    fn basic_consistency(#[from(client)] (_tmpdir, client): (TempDir, Client)) {
         assert::assert_consistency(client.rocket());
     }
 
