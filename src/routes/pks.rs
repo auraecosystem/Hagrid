@@ -151,4 +151,32 @@ mod tests {
             );
         }
     }
+
+    mod post_pks_add_multipart_form_data {
+        use super::*;
+
+        const URI: &str = "/pks/add";
+
+        #[rstest]
+        fn maintenance(
+            #[from(client)] (tmpdir, client): (TempDir, Client),
+            maintenance_text: &str,
+            #[from(key_multipart_form_data)] (content_type, key_body): (ContentType, Vec<u8>),
+        ) {
+            let request_closure = || {
+                client
+                    .post(URI)
+                    .header(content_type.to_owned())
+                    .body(&key_body)
+                    .dispatch()
+            };
+
+            test::maintenance(
+                request_closure,
+                tmpdir,
+                ContentType::Plain,
+                maintenance_text,
+            );
+        }
+    }
 }

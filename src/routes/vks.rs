@@ -248,6 +248,19 @@ mod tests {
                 "upload",
             );
         }
+
+        #[rstest]
+        fn maintenance(
+            #[from(client)] (tmpdir, client): (TempDir, Client),
+            maintenance_text: &str,
+        ) {
+            test::maintenance(
+                || client.get(URI).dispatch(),
+                tmpdir,
+                ContentType::HTML,
+                maintenance_text,
+            );
+        }
     }
 
     mod get_search {
@@ -263,6 +276,52 @@ mod tests {
                 Status::BadRequest,
                 ContentType::HTML,
                 "not supported",
+            );
+        }
+    }
+
+    mod get_verify_token {
+        use super::*;
+
+        fn uri(token: &str) -> String {
+            const URI: &str = "/verify";
+
+            [URI, token].join("/")
+        }
+
+        #[rstest]
+        fn maintenance(
+            #[from(client)] (tmpdir, client): (TempDir, Client),
+            maintenance_text: &str,
+            token: &str,
+        ) {
+            test::maintenance(
+                || client.get(uri(token)).dispatch(),
+                tmpdir,
+                ContentType::HTML,
+                maintenance_text,
+            );
+        }
+    }
+
+    mod put_root {
+        use super::*;
+
+        const URI: &str = "/";
+
+        #[rstest]
+        fn maintenance(
+            #[from(client)] (tmpdir, client): (TempDir, Client),
+            maintenance_text: &str,
+            #[from(serialized_cert)] (_cert_name, serialized_cert): (&str, Vec<u8>),
+        ) {
+            let request_closure = || client.put(URI).body(&serialized_cert).dispatch();
+
+            test::maintenance(
+                request_closure,
+                tmpdir,
+                ContentType::Plain,
+                maintenance_text,
             );
         }
     }

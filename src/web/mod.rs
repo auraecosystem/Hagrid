@@ -300,9 +300,6 @@ pub mod tests {
     use ::rocket::http::Header;
     use ::rocket::http::Status;
     use ::rocket::local::blocking::Client;
-    use std::fs;
-    use std::fs::File;
-    use std::io::Write;
     use tempfile::TempDir;
 
     use sequoia_openpgp::Cert;
@@ -808,62 +805,6 @@ pub mod tests {
                 assert_eq!(response.status(), Status::Ok);
             }
         }
-    }
-
-    #[rstest]
-    fn maintenance(#[from(client)] (tmpdir, client): (TempDir, Client), maintenance_text: &str) {
-        let maintenance_path = tmpdir.path().join("maintenance");
-        let mut file = File::create(&maintenance_path).unwrap();
-        file.write_all(maintenance_text.as_bytes()).unwrap();
-
-        // Check that endpoints return a maintenance message
-        assert::maintenance::response(
-            client.get("/upload").dispatch(),
-            ContentType::HTML,
-            maintenance_text,
-        );
-        assert::maintenance::response(
-            client.get("/manage").dispatch(),
-            ContentType::HTML,
-            maintenance_text,
-        );
-        assert::maintenance::response(
-            client.get("/verify").dispatch(),
-            ContentType::HTML,
-            maintenance_text,
-        );
-        assert::maintenance::response(
-            client.get("/pks/add").dispatch(),
-            ContentType::Plain,
-            maintenance_text,
-        );
-        assert::maintenance::response(
-            client.get("/vks/v1/upload").dispatch(),
-            ContentType::JSON,
-            maintenance_text,
-        );
-        assert::maintenance::response(
-            client.get("/vks/v1/request-verify").dispatch(),
-            ContentType::JSON,
-            maintenance_text,
-        );
-
-        // Extra check for the shortcut "PUT" endpoint
-        assert::maintenance::response(
-            client.put("/").dispatch(),
-            ContentType::Plain,
-            maintenance_text,
-        );
-
-        fs::remove_file(&maintenance_path).unwrap();
-
-        // Check that we see the upload form.
-        assert::response_does_not_contain_text(
-            client.get("/upload").dispatch(),
-            Status::Ok,
-            ContentType::HTML,
-            maintenance_text,
-        );
     }
 
     #[rstest]

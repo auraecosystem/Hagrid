@@ -108,3 +108,66 @@ pub fn vks_v1_by_keyid(db: &rocket::State<Sqlite>, i18n: I18n, kid: String) -> M
 
     web::key_to_response_plain(db, i18n, query)
 }
+
+#[cfg(test)]
+mod tests {
+    use crate::routes::tests::common::*;
+    use rocket::http::ContentType;
+    use rocket::local::blocking::Client;
+    use rstest::rstest;
+    use tempfile::TempDir;
+
+    mod post_vks_v1_upload {
+        use super::*;
+
+        const URI: &str = "/vks/v1/upload";
+
+        #[rstest]
+        fn maintenance(
+            #[from(client)] (tmpdir, client): (TempDir, Client),
+            maintenance_text: &str,
+            #[from(serialized_cert)] (_cert_name, serialized_cert): (&str, Vec<u8>),
+        ) {
+            let request_closure = || {
+                client
+                    .post(URI)
+                    .header(ContentType::JSON)
+                    .body(format!(
+                        r#"{{ "keytext": "{}" }}"#,
+                        base64::encode(&serialized_cert)
+                    ))
+                    .dispatch()
+            };
+
+            test::maintenance(request_closure, tmpdir, ContentType::JSON, maintenance_text);
+        }
+    }
+
+    mod post_vks_v1_request_verify_json {
+        use super::*;
+        use crate::web::tests::common;
+
+        const URI: &str = "/vks/v1/request-verify";
+
+        #[rstest]
+        fn maintenance(
+            #[from(client)] (tmpdir, client): (TempDir, Client),
+            maintenance_text: &str,
+            #[from(serialized_cert)] (cert_name, serialized_cert): (&str, Vec<u8>),
+        ) {
+            let token = common::assert::vks_publish_json_get_token(&client, &serialized_cert);
+
+            let json = format!(r#"{{"token":"{}","addresses":["{}"]}}"#, token, cert_name);
+
+            let request_closure = || {
+                client
+                    .post(URI)
+                    .header(ContentType::JSON)
+                    .body(json.as_bytes())
+                    .dispatch()
+            };
+
+            test::maintenance(request_closure, tmpdir, ContentType::JSON, maintenance_text);
+        }
+    }
+}

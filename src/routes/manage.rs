@@ -175,5 +175,18 @@ mod tests {
                 "any verified email address",
             );
         }
+
+        #[rstest]
+        fn maintenance(
+            #[from(client)] (tmpdir, client): (TempDir, Client),
+            maintenance_text: &str,
+        ) {
+            test::maintenance(
+                || client.get(URI).dispatch(),
+                tmpdir,
+                ContentType::HTML,
+                maintenance_text,
+            );
+        }
     }
 }

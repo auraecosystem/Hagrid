@@ -77,10 +77,12 @@ pub mod tests {
 
     pub mod common {
         use crate::app::configure_rocket;
+        use ::rocket::http::ContentType;
         use ::rocket::local::blocking::Client;
         use rstest::fixture;
         use sequoia_openpgp::Cert;
         use sequoia_openpgp::cert::CertBuilder;
+        use sequoia_openpgp::serialize::Serialize;
         use std::path::PathBuf;
         use tempfile::{TempDir, tempdir};
 
@@ -115,6 +117,43 @@ pub mod tests {
                 .unwrap();
 
             (cert_name, tpk)
+        }
+
+        #[fixture]
+        pub fn serialized_cert<'a>(
+            #[from(cert)] (cert_name, tpk): (&'a str, Cert),
+        ) -> (&'a str, Vec<u8>) {
+            let mut tpk_serialized = Vec::new();
+            tpk.serialize(&mut tpk_serialized).unwrap();
+
+            (cert_name, tpk_serialized)
+        }
+
+        #[fixture]
+        pub fn key_multipart_form_data(
+            #[from(serialized_cert)] (_cert_name, serialized_cert): (&str, Vec<u8>),
+        ) -> (ContentType, Vec<u8>) {
+            let ct = ContentType::new("multipart", "form-data").with_params((
+                "boundary",
+                "---------------------------14733842173518794281682249499",
+            ));
+
+            let header = b"-----------------------------14733842173518794281682249499\r\n\
+              Content-Disposition: form-data; name=\"csrf\"\r\n\
+              \r\n\
+              \r\n\
+              -----------------------------14733842173518794281682249499\r\n\
+              Content-Disposition: form-data; name=\"keytext\"; filename=\".k\"\r\n\
+              Content-Type: application/octet-stream\r\n\
+              \r\n";
+            let footer = b"\r\n-----------------------------14733842173518794281682249499--";
+
+            let mut body = Vec::new();
+            body.extend_from_slice(header);
+            body.extend_from_slice(&serialized_cert);
+            body.extend_from_slice(footer);
+
+            (ct, body)
         }
 
         /// Creates a configuration and empty state dir for testing purposes.
@@ -212,6 +251,11 @@ pub mod tests {
             "maintenance-message"
         }
 
+        #[fixture]
+        pub fn token() -> &'static str {
+            "token-pseudo-random"
+        }
+
         pub mod assert {
             use ::rocket::http::{ContentType, Status};
             use ::rocket::local::blocking::LocalResponse;
@@ -265,6 +309,45 @@ pub mod tests {
                         maintenance_text,
                     );
                 }
+            }
+        }
+
+        pub mod test {
+            use super::*;
+            use ::rocket::http::{ContentType, Status};
+            use ::rocket::local::blocking::LocalResponse;
+            use std::fs;
+            use std::fs::File;
+            use std::io::Write;
+            use tempfile::TempDir;
+
+            /// NOTE: As dispatch_request closure called twice data referenced by closure has to be
+            /// cloned instead of moved into.
+            pub fn maintenance<'c>(
+                dispatch_request: impl Fn() -> LocalResponse<'c>,
+                tmpdir: TempDir,
+                content_type: ContentType,
+                maintenance_text: &str,
+            ) {
+                let maintenance_path = tmpdir.path().join("maintenance");
+                let mut file = File::create(&maintenance_path).unwrap();
+                file.write_all(maintenance_text.as_bytes()).unwrap();
+
+                // Check that endpoint return a maintenance message
+                assert::maintenance::response(
+                    dispatch_request(),
+                    content_type.clone(),
+                    maintenance_text,
+                );
+
+                fs::remove_file(&maintenance_path).unwrap();
+
+                assert::response_does_not_contain_text(
+                    dispatch_request(),
+                    Status::Ok,
+                    content_type,
+                    maintenance_text,
+                );
             }
         }
     }
