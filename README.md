@@ -65,14 +65,26 @@ also need a working local mailer setup.
 List of dependencies which are required or could be helpful for contribution
 to the project.
 
-|    Category    |    Type     |                    Name                    |  Version   | Verified Version | Notes                                                                                                                                                     |
-|:--------------:|:-----------:|:------------------------------------------:|:----------:|:----------------:|:----------------------------------------------------------------------------------------------------------------------------------------------------------|
-|     Shell      | Obligatory  |     [Zsh](https://zsh.sourceforge.io/)     |  \>= 5.9   |       5.9        | Required for [translated templates generation](./make-translated-templates) script.                                                                       |
-|     Shell      | Preferrable | [Bash](https://www.gnu.org/software/bash/) | \>= 5.2.15 |      5.2.15      | Required for scripts embedded into [`justfile`](./justfile). If you don't want to use [`just`](https://just.systems/) you probably don't need this shell. |
-| Command Runner | Preferrable |       [just](https://just.systems/)        | \>= 1.40.0 |      1.40.0      | All commands from [`justfile`](./justfile) could be run without [`just`](https://just.systems/), but it makes development more convenient.                |
-|  SQlite Prompt | Preferrable |  [`sqlite3`](https://sqlite.org/cli.html)  | \>= 3.40.1 |      3.40.1      | Used by [`just db`](./justfile) recipe to open interactive prompt to SQlite database of the project.                                                      |
+|         Category         |    Type     |                    Name                    |  Version   | Verified Version | Notes                                                                                                                                                                                                       |
+|:------------------------:|:-----------:|:------------------------------------------:|:----------:|:----------------:|:------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|          Shell           | Obligatory  |     [Zsh](https://zsh.sourceforge.io/)     |  \>= 5.9   |       5.9        | Required for [translated templates generation](./make-translated-templates) script.                                                                                                                         |
+|         VCS/SCM          | Obligatory  | [Git](https://git-scm.com/)                | \>= 2.47.3 |      2.47.3      | Obviously, if going to get this repository you'll have the `git` CLI as dependency. But it also used in `just upgrade-rust` recipe to automate Rust upgrades.                                               |
+|          Shell           | Preferrable | [Bash](https://www.gnu.org/software/bash/) | \>= 5.2.15 |      5.2.15      | Required for scripts embedded into [`justfile`](./justfile). If you don't want to use [`just`](https://just.systems/) you probably don't need this shell.                                                   |
+|      Command Runner      | Preferrable |      [`just`](https://just.systems/)       | \>= 1.42.4 |      1.40.0      | All commands from [`justfile`](./justfile) could be run without [`just`](https://just.systems/), but it makes development more convenient.                                                                  |
+|      SQlite Prompt       | Preferrable |  [`sqlite3`](https://sqlite.org/cli.html)  | \>= 3.40.1 |      3.40.1      | Used by [`just db`](./justfile) recipe to open interactive prompt to SQlite database of the project.                                                                                                        |
+| Command Line HTTP client | Preferrable |         [`curl`](https://curl.se/)         | \>= 8.14.1 |      8.14.1      | Used by `just _rust-stable-version` recipe to determine current stable version of Rust. Indirectly, used by `just upgrade-rust` depends on `curl` through `_rust-stable-version` recipe.                    |
+|    Text stream editor    | Preferrable | [`sed`](https://www.gnu.org/software/sed/) |  \>= 4.9   |       4.9        | Similar to `curl`, Used by `just _rust-stable-version` recipe to determine current stable version of Rust. Indirectly, used by `just upgrade-rust` depends on `curl` through `_rust-stable-version` recipe. |
+|        TOML Query        | Preferrable |  [tomlq](https://crates.io/crates/tomlq)   | \>= 0.2.2  |      0.2.2       | Similar to `curl`, Used by `just _rust-stable-version` recipe to determine current stable version of Rust. Indirectly, used by `just upgrade-rust` depends on `curl` through `_rust-stable-version` recipe. |
 
 Community
 ---------
 
 We're in `#hagrid` on OFTC IRC, also reachable via Matrix as `#hagrid:stratum0.org`.
+
+# Contribution
+## Housekeeping
+### Rust version upgrade
+
+Take a look at `just upgrade-rust` recipe.
+It bumps used version of Rust to the current stable version
+(as [declared by manifest](https://static.rust-lang.org/dist/channel-rust-stable.toml)).
