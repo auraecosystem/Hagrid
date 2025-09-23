@@ -5,7 +5,7 @@ authors = ["Vincent Breitmoser <look@my.amazin.horse>", "Kai Michaelis <kai@sequ
 build = "build.rs"
 default-run = "hagrid"
 edition = "2024"
-rust-version = "1.89"
+rust-version = "1.90"
 resolver = "3"
 
 [workspace]
