@@ -69,6 +69,15 @@ pub fn request_verify_json(
     vks_api::upload_ok_json(result)
 }
 
+#[post("/vks/v1/request-verify", rank = 2)]
+pub fn request_verify_fallback(origin: RequestOrigin) -> JsonErrorResponse {
+    let error_msg = format!(
+        "expected application/json data. see {}/about/api for api docs.",
+        origin.get_base_uri()
+    );
+    JsonErrorResponse(Status::BadRequest, error_msg)
+}
+
 #[get("/vks/v1/by-fingerprint/<fpr>")]
 pub fn vks_v1_by_fingerprint(db: &rocket::State<Sqlite>, i18n: I18n, fpr: String) -> MyResponse {
     let query = match fpr.parse::<Fingerprint>() {
@@ -77,15 +86,6 @@ pub fn vks_v1_by_fingerprint(db: &rocket::State<Sqlite>, i18n: I18n, fpr: String
     };
 
     web::key_to_response_plain(db, i18n, query)
-}
-
-#[post("/vks/v1/request-verify", rank = 2)]
-pub fn request_verify_fallback(origin: RequestOrigin) -> JsonErrorResponse {
-    let error_msg = format!(
-        "expected application/json data. see {}/about/api for api docs.",
-        origin.get_base_uri()
-    );
-    JsonErrorResponse(Status::BadRequest, error_msg)
 }
 
 #[get("/vks/v1/by-email/<email>")]
