@@ -40,6 +40,9 @@ macro_rules! initialize {
 
 pub fn run(rocket: Rocket<Build>, config: &Configuration) -> anyhow::Result<Rocket<Build>> {
     Ok(initialize!(rocket => rocket, config => config;
+        // If you add a new initializer module under `hagrid::initializers`
+        // (e.g. `src/initializers/your_new_initializer_module.rs`), add its initializer
+        // name to this list so it is actually executed.
         template,
         maintenance_mode,
         i18n,
