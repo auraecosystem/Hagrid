@@ -4,7 +4,7 @@ title: Privacy
 
 ### Name and contact details
 
-{{ brand() }} is a community effort. You can find more information about us, and our contact, details [here](@/about/_index.md).
+{{ brand() }} is a community effort. You can find more information about us, and our contact, details [here](@/_index.md).
 
 ### How we process data
 
@@ -36,7 +36,7 @@ The public keyserver running on {{ brand() }} processes, stores, and distributes
     OpenPGP packet types that were not specifically mentioned above are stripped during upload and never stored, processed or distributed in any way.
 
 
-Data is never relayed to third parties outside of what is available from the public API interfaces, and what is described in this policy and on our [about page](@/about/_index.md).
+Data is never relayed to third parties outside of what is available from the public API interfaces, and what is described in this policy and on our [about page](@/_index.md).
 
 This service is available on the Internet, so anyone, anywhere in the world, can access it and retrieve data from it.
 

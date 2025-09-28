@@ -62,7 +62,7 @@ To configure [GnuPG](https://gnupg.org) to use {{ brand() }} as keyserver, add t
 
 #### Uploading your key {#gnupg-upload}
 
-Keys can be uploaded with GnuPG's --send-keys command, but identity information can't be verified that way to make the key searchable by email address ([what does this mean?](@/about/_index.md)).
+Keys can be uploaded with GnuPG's --send-keys command, but identity information can't be verified that way to make the key searchable by email address ([what does this mean?](@/_index.md)).
 
 *   You can try this shortcut for uploading your key, which outputs a direct link to the verification page:
 
@@ -118,7 +118,7 @@ For testing key retrieval:
 
 ## API
 
-We offer an API for integrated support in OpenPGP applications. Check out our [API documentation](/about/api).
+We offer an API for integrated support in OpenPGP applications. Check out our [API documentation](@/api.md).
 
 ## Others
 

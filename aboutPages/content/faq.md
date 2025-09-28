@@ -2,7 +2,7 @@
 title: FAQ
 ---
 
-**For instructions, see our [usage guide](@/about/usage.md).**
+**For instructions, see our [usage guide](@/usage.md).**
 
 ### Is this server part of the "SKS" pool? {#sks-pool}
 
@@ -25,7 +25,7 @@ Note: Some OpenPGP software creates keys with incorrectly formatted email addres
 
 ### Can I verify more than one key for some email address? {#verify-multiple}
 
-An email address can only be associated with a single key. When an address is verified for a new key, it will no longer appear in any key for which it was previously verified. [Non-identity information](@/about/_index.md) will still be distributed for all keys.
+An email address can only be associated with a single key. When an address is verified for a new key, it will no longer appear in any key for which it was previously verified. [Non-identity information](@/_index.md) will still be distributed for all keys.
 
 This means a search by email address will only return a single key, not multiple candidates. This eliminates an impossible choice for the user ("Which key is the right one?"), and makes key discovery by email much more convenient.
 
@@ -63,7 +63,7 @@ Some keyservers support search for keys by part of an email address. This allows
 
 A search by email address on {{ brand() }} returns a key only if it exactly matches the email address. That way, a normal user can discover the key associated with any address they already know, but they cannot discover any new email addresses. This prevents a malicious user or spammer from easily obtaining a list of all email addresses on the server.
 
-We made this restriction a part of our [privacy policy](@/about/privacy.md), which means we can't change it without asking for user consent.
+We made this restriction a part of our [privacy policy](@/privacy.md), which means we can't change it without asking for user consent.
 
 ### Do you support Tor? {#tor}
 
@@ -81,7 +81,7 @@ Various reasons:
 
 ### I have trouble updating some keys with GnuPG. Is there a bug? {#older-gnupg}
 
-GnuPG considers keys that contain no identity information to be invalid, and refuses to import them. However, a key that has no [verified email addresses](@/about/_index.md) may still contain useful information. In particular, it's still possible to check whether the key is revoked or not.
+GnuPG considers keys that contain no identity information to be invalid, and refuses to import them. However, a key that has no [verified email addresses](@/_index.md) may still contain useful information. In particular, it's still possible to check whether the key is revoked or not.
 
 In June 2019, the {{ brand() }} team created a patch that allows GnuPG to process updates from keys without identity information. This patch was quickly included in several downstream distributions of GnuPG, including Debian, Fedora, NixOS, and GPG Suite for macOS.
 
