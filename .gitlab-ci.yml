@@ -1,5 +1,5 @@
 build, test and lint:
-    image: "rust:1.90-trixie"
+    image: "rust:1.89-trixie"
     interruptible: true
     script:
         - apt update -qy
