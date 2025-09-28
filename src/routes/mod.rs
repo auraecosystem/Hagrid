@@ -1,7 +1,5 @@
-mod about;
 mod api;
 mod assets;
-mod atom;
 mod debug;
 mod errors;
 mod index;
@@ -17,15 +15,7 @@ pub fn routes() -> Vec<Route> {
     routes![
         // infra
         index::root,
-        about::about,
-        about::news,
-        atom::news_atom,
-        about::privacy,
-        about::apidoc,
-        about::faq,
-        about::usage,
         assets::files,
-        about::stats,
         errors::errors,
         // VKSv1
         api::rest::vks::vks_v1_by_email,
