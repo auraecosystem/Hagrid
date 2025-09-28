@@ -4,7 +4,12 @@ rustPlatform.buildRustPackage rec {
   pname = "hagrid";
   version = "2.1.0";
 
-  src = ./.;
+  # src = ./.;
+  # avoid rebuilds when only about pages change
+  src = builtins.filterSource
+      (path: type: !(type == "directory" && baseNameOf path == "aboutPages"))
+      ./.;
+
   cargoLock = {
     lockFile = ./Cargo.lock;
     outputHashes = {

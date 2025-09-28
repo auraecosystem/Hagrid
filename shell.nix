@@ -25,6 +25,9 @@ pkgs.mkShell {
 
     gettext
     transifex-client
+
+    # static site generator used for /about pages
+    zola
   ];
 
   # Set Environment Variables

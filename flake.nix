@@ -13,10 +13,13 @@
       packages.wkdDomainChecker = pkgs.callPackage ./wkd-domain-checker/. { };
 
       packages.default = packages.hagrid;
+
+      packages.hagridAboutPages = pkgs.callPackage ./aboutPages { };
     }) // {
       overlays.hagrid = (final: prev: {
         hagrid = self.packages."${final.system}".hagrid;
         hagridctl = self.packages."${final.system}".hagridctl;
+        hagridAboutPages = self.packages."${final.system}".hagridAboutPages;
       });
       overlays.wkdDomainChecker = (final: prev: { wkdDomainChecker = self.packages."${final.system}".wkdDomainChecker; });
 
