@@ -194,11 +194,11 @@ fn read_file_to_tpks(
         let (packet, tmp) = pp.next()?;
         ppr = tmp;
 
-        if !acc.is_empty()
-            && let Packet::PublicKey(_) | Packet::SecretKey(_) = packet
-        {
-            callback(acc);
-            acc = vec![];
+        if !acc.is_empty() {
+            if let Packet::PublicKey(_) | Packet::SecretKey(_) = packet {
+                callback(acc);
+                acc = vec![];
+            }
         }
 
         acc.push(packet);

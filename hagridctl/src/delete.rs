@@ -76,10 +76,10 @@ pub(crate) fn run(
                 "Deleted".into()
             }
         );
-        if err.is_ok()
-            && let Err(e) = result
-        {
-            err = Err(e);
+        if err.is_ok() {
+            if let Err(e) = result {
+                err = Err(e);
+            }
         }
     }
 
