@@ -18,7 +18,6 @@ use types::{Email, Fingerprint, KeyID};
 pub mod sync;
 pub mod wkd;
 
-mod fs;
 mod sqlite;
 pub use crate::sqlite::Sqlite;
 
