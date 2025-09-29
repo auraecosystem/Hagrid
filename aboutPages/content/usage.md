@@ -13,7 +13,7 @@ The web interface on {{ brand() }} allows you to:
 *   [Upload](/upload) keys manually, and verify them after upload.
 *   [Manage](/manage) your keys, and remove published identities.
 
-## ![](/img/enigmail.svg) Enigmail {#enigmail}
+## {{ image(path="/img/enigmail.svg",alt="") }} Enigmail {#enigmail}
 
 [Enigmail](https://enigmail.net) for Thunderbird uses {{ brand() }} by default since version 2.0.12.
 
@@ -23,11 +23,11 @@ Full support is available since Enigmail 2.1 (for [Thunderbird 68](https://www.t
 *   During key creation, you can upload and verify your key.
 *   Keys can be discovered by email address.
 
-## ![](/img/gpgtools.png) GPG Suite {#gpg-suite}
+## {{ image(path="/img/gpgtools.png",alt="") }} GPG Suite {#gpg-suite}
 
 [GPG Suite](https://gpgtools.org/) for macOS uses {{ brand() }} by default since August 2019.
 
-## ![](/img/openkeychain.svg) OpenKeychain {#openkeychain}
+## {{ image(path="/img/openkeychain.svg",alt="") }} OpenKeychain {#openkeychain}
 
 [OpenKeychain](https://www.openkeychain.org/) for Android uses {{ brand() }} by default since July 2019.
 
@@ -36,14 +36,14 @@ Full support is available since Enigmail 2.1 (for [Thunderbird 68](https://www.t
 
 Note that there is no built-in support for upload and email address verification so far.
 
-## ![](/img/pignus.png) Pignus {#pignus}
+## {{ image(path="/img/pignus.png",alt="") }} Pignus {#pignus}
 
 [Pignus](https://www.frobese.de/pignus/) for iOS uses {{ brand() }} by default since November 2019.
 
 *   Your keys can be uploaded at any time.
 *   Keys can be discovered by email address.
 
-## ![](/img/gnupg.svg) GnuPG {#gnupg}
+## {{ image(path="/img/gnupg.svg",alt="") }} GnuPG {#gnupg}
 
 To configure [GnuPG](https://gnupg.org) to use {{ brand() }} as keyserver, add this line to your gpg.conf file:
 
