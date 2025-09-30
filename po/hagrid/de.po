@@ -390,6 +390,14 @@ msgstr "Fehler bei Verarbeitung des Schlüssel-Materials."
 msgid "Whoops, please don't upload secret keys!"
 msgstr "Ups, bitte keine geheimen Schlüssel hochladen!"
 
+#, fuzzy
+msgid "OpenPGP v6 (RFC 9580) is not yet supported."
+msgstr "OpenPGP v6 (RFC 9580) wird noch nicht unterstützt."
+
+#, fuzzy
+msgid "OpenPGP v3 and OpenPGP v5 (LibrePGP) are not supported."
+msgstr "OpenPGP v3 und OpenPGP v5 (LibrePGP) werden nicht unterstützt."
+
 msgid "No key uploaded."
 msgstr "Es wurde kein Schlüssel hochgeladen."
 

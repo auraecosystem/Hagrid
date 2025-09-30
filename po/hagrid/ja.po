@@ -385,6 +385,12 @@ msgstr "鍵データのパーズが失敗しました。"
 msgid "Whoops, please don't upload secret keys!"
 msgstr "あらら、秘密鍵をアップロードしないでください!"
 
+msgid "OpenPGP v6 (RFC 9580) is not yet supported."
+msgstr ""
+
+msgid "OpenPGP v3 and OpenPGP v5 (LibrePGP) are not supported."
+msgstr ""
+
 msgid "No key uploaded."
 msgstr "鍵はアップロードされませんでした。"
 
