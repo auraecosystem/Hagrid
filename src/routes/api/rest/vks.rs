@@ -118,9 +118,77 @@ mod tests {
     use tempfile::TempDir;
 
     mod post_vks_v1_upload {
+        use rocket::http::Status;
+
         use super::*;
 
         const URI: &str = "/vks/v1/upload";
+
+        #[rstest]
+        fn success(
+            #[from(client)] (_tmpdir, client): (TempDir, Client),
+            #[from(serialized_cert)] (_cert_name, serialized_cert): (&str, Vec<u8>),
+        ) {
+            let request = client
+                .post(URI)
+                .header(ContentType::JSON)
+                .body(format!(
+                    r#"{{ "keytext": "{}" }}"#,
+                    base64::encode(&serialized_cert)
+                ))
+                .dispatch();
+
+            assert::response(
+                request,
+                Status::Ok,
+                ContentType::JSON,
+                "foo@invalid.example.com",
+            );
+        }
+
+        #[rstest]
+        fn rejectv5(
+            #[from(client)] (_tmpdir, client): (TempDir, Client),
+            #[from(serialized_cert_v5)] serialized_cert: Vec<u8>,
+        ) {
+            let request = client
+                .post(URI)
+                .header(ContentType::JSON)
+                .body(format!(
+                    r#"{{ "keytext": "{}" }}"#,
+                    base64::encode(&serialized_cert)
+                ))
+                .dispatch();
+
+            assert::response(
+                request,
+                Status::BadRequest,
+                ContentType::JSON,
+                "{\"error\":\"OpenPGP v3 and OpenPGP v5 (LibrePGP) are not supported.\"}",
+            );
+        }
+
+        #[rstest]
+        fn rejectv6(
+            #[from(client)] (_tmpdir, client): (TempDir, Client),
+            #[from(serialized_cert_v6)] (_cert_name, serialized_cert): (&str, Vec<u8>),
+        ) {
+            let request = client
+                .post(URI)
+                .header(ContentType::JSON)
+                .body(format!(
+                    r#"{{ "keytext": "{}" }}"#,
+                    base64::encode(&serialized_cert)
+                ))
+                .dispatch();
+
+            assert::response(
+                request,
+                Status::BadRequest,
+                ContentType::JSON,
+                "{\"error\":\"OpenPGP v6 (RFC 9580) is not yet supported.\"}",
+            );
+        }
 
         #[rstest]
         fn maintenance(

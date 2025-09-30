@@ -123,6 +123,37 @@ pub mod tests {
         }
 
         #[fixture]
+        pub fn cert_v6<'a>(cert_name: &'a str) -> (&'a str, Cert) {
+            let (tpk, _) = CertBuilder::new()
+                .set_profile(sequoia_openpgp::Profile::RFC9580)
+                .unwrap()
+                .add_signing_subkey()
+                .add_transport_encryption_subkey()
+                .add_userid(cert_name)
+                .generate()
+                .unwrap();
+
+            (cert_name, tpk)
+        }
+
+        #[fixture]
+        pub fn serialized_cert_v6<'a>(
+            #[from(cert_v6)] (cert_name, tpk): (&'a str, Cert),
+        ) -> (&'a str, Vec<u8>) {
+            let mut tpk_serialized = Vec::new();
+            tpk.serialize(&mut tpk_serialized).unwrap();
+
+            (cert_name, tpk_serialized)
+        }
+
+        #[fixture]
+        pub fn serialized_cert_v5() -> Vec<u8> {
+            base64::decode(
+                "mEkFaOIaiBYAAAA/AytlcQHIoNJUMEagn3vY3TVcjmk6IwPT6XGqZxrZWDLni2l1S+sUvlRo7GjDN6t5JiAh55AKfdZSu5dCGEwAtBRsaWJyZXBncEBleGFtcGxlLm9yZ4jHBRMWCgBHIiEFNPltsdPkQvVM5+Wy8wqpHnriOKnA+ojWuLPqPAsfHocFAmjiGogCGwMFCwkIBwICIgIGFQoJCAsCBBYCAwECHgcCF4AAAA03Acjzt2u/8rNUHPow1N/KotfNGnNbjR8ilFxuwRG0Khr6FB4tiLPhdsePEmSl5ucxDPCnIMV/FyXyzoAByLjoTbWQWWc6C+hNv23Q/DZy9BYDjCc4Vx/LPiSiwv69XR3vFiIeYs6/lKu5pvUmNB+s1+nuBuAdALhMBWjiGogSAAAAQgMrZW8Bv3C9iXJpY4SVgy13d5V08wP6lfjP6mJmdt8CVsetXZwlohsPgowHtYXZWUWJO+PSm9abMCQu3juPAwEKCYisBRgWCgAsIiEFNPltsdPkQvVM5+Wy8wqpHnriOKnA+ojWuLPqPAsfHocFAmjiGogCGwwAAAk7AcjHNFOgiNNKuklZNMqyWbpnCehc/eSOHIjO7jwuByY9Gj56oT5xY7amIG4F6ahpF1IToA9tm5JIuYABxRp7PBnc7co9IiDydP3MCEjY0sKktmZS24DsavsR4eI1+l1+7cZXr6Nv3kLssgRxxgTVhgy36noHAA==",
+            ).unwrap()
+        }
+
+        #[fixture]
         pub fn key_multipart_form_data(
             #[from(serialized_cert)] (_cert_name, serialized_cert): (&str, Vec<u8>),
         ) -> (ContentType, Vec<u8>) {

@@ -124,9 +124,27 @@ pub fn process_key(
                         "Whoops, please don't upload secret keys!"
                     ));
                 }
+                if let sequoia_openpgp::Fingerprint::V6(_) = t.fingerprint() {
+                    return UploadResponse::err(i18n!(
+                        i18n.catalog,
+                        "OpenPGP v6 (RFC 9580) is not yet supported."
+                    ));
+                }
                 t
             }
-            Err(_) => {
+            Err(err) => {
+                for cause in err.chain() {
+                    if let Some(sequoia_openpgp::Error::UnsupportedCert(_, _)) =
+                        cause.downcast_ref::<sequoia_openpgp::Error>()
+                    {
+                        // We can't match very precisely for v3 and v5, so we'll just return a
+                        // generic error message
+                        return UploadResponse::err(i18n!(
+                            i18n.catalog,
+                            "OpenPGP v3 and OpenPGP v5 (LibrePGP) are not supported."
+                        ));
+                    }
+                }
                 return UploadResponse::err(i18n!(i18n.catalog, "Parsing of key data failed."));
             }
         });
