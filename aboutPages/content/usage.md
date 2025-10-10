@@ -36,13 +36,6 @@ Full support is available since Enigmail 2.1 (for [Thunderbird 68](https://www.t
 
 Note that there is no built-in support for upload and email address verification so far.
 
-## {{ image(path="/img/pignus.png",alt="") }} Pignus {#pignus}
-
-[Pignus](https://www.frobese.de/pignus/) for iOS uses {{ brand() }} by default since November 2019.
-
-*   Your keys can be uploaded at any time.
-*   Keys can be discovered by email address.
-
 ## {{ image(path="/img/gnupg.svg",alt="") }} GnuPG {#gnupg}
 
 To configure [GnuPG](https://gnupg.org) to use {{ brand() }} as keyserver, add this line to your gpg.conf file:
