@@ -19,11 +19,11 @@ Thunderbird has native OpenPGP support since version 78, and uses {{ brand() }} 
 
 ## {{ image(path="/img/gpgtools.png",alt="") }} GPG Suite {#gpg-suite}
 
-[GPG Suite](https://gpgtools.org/) for macOS uses {{ brand() }} by default since August 2019.
+[GPG Suite](https://gpgtools.org/) for macOS uses {{ brand() }} by default since version 2019.1.
 
 ## {{ image(path="/img/openkeychain.svg",alt="") }} OpenKeychain {#openkeychain}
 
-[OpenKeychain](https://www.openkeychain.org/) for Android uses {{ brand() }} by default since July 2019.
+[OpenKeychain](https://www.openkeychain.org/) for Android uses {{ brand() }} by default since version 5.3.
 
 *   Keys will be kept up to date automatically.
 *   Keys can be discovered by email address.
