@@ -15,9 +15,10 @@ The web interface on {{ brand() }} allows you to:
 
 ## {{ image(path="/img/enigmail.svg",alt="") }} Enigmail {#enigmail}
 
-[Enigmail](https://enigmail.net) for Thunderbird uses {{ brand() }} by default since version 2.0.12.
+[Enigmail](https://enigmail.net) is an OpenPGP plugin for [SeaMonkey project](https://www.seamonkey-project.org/) and  [Postbox](https://en.wikipedia.org/wiki/Postbox_(email_client)) (and formerly for Thunderbird).
+It uses {{ brand() }} by default since version 2.0.12.
 
-Full support is available since Enigmail 2.1 (for [Thunderbird 68](https://www.thunderbird.net/en-US/thunderbird/68.0beta/releasenotes/) or newer):
+Full support is available since Enigmail 2.1:
 
 *   Keys will be kept up to date automatically.
 *   During key creation, you can upload and verify your key.
