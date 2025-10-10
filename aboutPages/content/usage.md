@@ -13,16 +13,9 @@ The web interface on {{ brand() }} allows you to:
 *   [Upload](/upload) keys manually, and verify them after upload.
 *   [Manage](/manage) your keys, and remove published identities.
 
-## {{ image(path="/img/enigmail.svg",alt="") }} Enigmail {#enigmail}
+## {{ image(path="/img/thunderbird.svg",alt="") }} Thunderbird {#thunderbird}
 
-[Enigmail](https://enigmail.net) is an OpenPGP plugin for [SeaMonkey project](https://www.seamonkey-project.org/) and  [Postbox](https://en.wikipedia.org/wiki/Postbox_(email_client)) (and formerly for Thunderbird).
-It uses {{ brand() }} by default since version 2.0.12.
-
-Full support is available since Enigmail 2.1:
-
-*   Keys will be kept up to date automatically.
-*   During key creation, you can upload and verify your key.
-*   Keys can be discovered by email address.
+Thunderbird has native OpenPGP support since version 78, and uses {{ brand() }} by default.
 
 ## {{ image(path="/img/gpgtools.png",alt="") }} GPG Suite {#gpg-suite}
 
@@ -36,6 +29,17 @@ Full support is available since Enigmail 2.1:
 *   Keys can be discovered by email address.
 
 Note that there is no built-in support for upload and email address verification so far.
+
+## {{ image(path="/img/enigmail.svg",alt="") }} Enigmail {#enigmail}
+
+[Enigmail](https://enigmail.net) is an OpenPGP plugin for [SeaMonkey project](https://www.seamonkey-project.org/) and  [Postbox](https://en.wikipedia.org/wiki/Postbox_(email_client)) (and formerly for Thunderbird).
+It uses {{ brand() }} by default since version 2.0.12.
+
+Full support is available since Enigmail 2.1:
+
+*   Keys will be kept up to date automatically.
+*   During key creation, you can upload and verify your key.
+*   Keys can be discovered by email address.
 
 ## {{ image(path="/img/gnupg.svg",alt="") }} GnuPG {#gnupg}
 
