@@ -12,4 +12,12 @@
 <a href="{{ item.permalink | safe }}">{{ item.title }}</a>
 {%- endif %}
 {% endfor %}</h2>
+<h3>
+{%- if current_path == "/usage-gnupg/" -%}
+Usage: GnuPG
+{%- endif %}
+{%- if current_path == "/usage-wkd/" -%}
+Usage: WKD as a service
+{%- endif %}
+</h3>
 </center>
