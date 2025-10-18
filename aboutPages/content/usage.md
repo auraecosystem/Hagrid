@@ -5,7 +5,7 @@ title: Usage
 On this page, we collect information on how to use {{ brand() }} with different OpenPGP software products.
 We are still in the process of adding more. If you are missing some, please write to us and we'll try to add it.
 
-## Web Interface {#web}
+## {{ image(path="/img/koo.svg",alt="") }} Web Interface {#web}
 
 The web interface on {{ brand() }} allows you to:
 
