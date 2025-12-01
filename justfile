@@ -213,7 +213,6 @@ clean-translations:
         && sqlite3 {{ SQLITE_DB_FILE_PATH }} \
         || echo "sqlite3 command has not been found. Please, install it using system's package manager or refer to documentation https://sqlite.org/cli.html for installation." >&2
 
-
 # Upgrade Rust to a given version, by default current stable Rust version is used
 [group('housekeeping')]
 upgrade-rust version=`just _rust-stable-version`: _ensure-no-vcs-changes && _upgrade-rust-fixes-reminder
