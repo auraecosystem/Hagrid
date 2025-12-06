@@ -10,6 +10,9 @@ python3Packages.buildPythonApplication {
     requests
   ];
 
+  pyproject = true;
+  build-system = with python3Packages; [ setuptools ];
+
   src = ./.;
 
   meta = with lib; {

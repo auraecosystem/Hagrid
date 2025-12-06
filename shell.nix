@@ -24,7 +24,7 @@ pkgs.mkShell {
     pkg-config
 
     gettext
-    transifex-client
+    transifex-cli
 
     # static site generator used for /about pages
     zola
