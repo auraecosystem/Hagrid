@@ -35,15 +35,20 @@ We use a modern standard called [MTA-STS](https://www.hardenize.com/blog/mta-sts
 
 The MTA-STS mechanism only works if supported by the recipient's email provider. Otherwise, emails will be delivered as usual. You can [run this test](https://www.hardenize.com/) to see if your email provider supports it. If the "MTA-STS" entry on the left isn't a green checkmark, please ask your provider to update their configuration.
 
-### Do you distribute "third party signatures"? {#third-party-signatures}
+### Do you distribute "third-party signatures"? {#third-party-signatures}
 
-Short answer: No.
+Short answer: Not by default.
 
-A "third party signature" is a signature on a key that was made by some other key. Most commonly, those are the signatures produced when "signing someone's key", which are the basis for the "[Web of Trust](https://en.wikipedia.org/wiki/Web_of_trust)". For a number of reasons, those signatures are not currently distributed via {{ brand() }}.
+A "third-party signature" or "third-party certification" is a signature on a key that was made by a different primary key. Most commonly, those are the signatures produced when "signing someone's key", which are the basis for the "[Web of Trust](https://en.wikipedia.org/wiki/Web_of_trust)".
 
-The killer reason is **spam**. Third party signatures allow attaching arbitrary data to anyone's key, and nothing stops a malicious user from attaching so many megabytes of bloat to a key that it becomes practically unusable. Even worse, they could attach offensive or illegal content.
+Distribution of those signatures via {{ brand() }} is limited for a number of reasons.
+The killer reason is **spam**. Third-party signatures are a mechanism to attach arbitrary data to anyone's key, which can be problematic if a third party can unilaterally cause them to be published with the target certificate.
 
-There are ideas to resolve this issue. For example, signatures could be distributed with the signer, rather than the signee. Alternatively, we could require cross-signing by the signee before distribution to support a [caff-style](https://wiki.debian.org/caff) workflow. If there is enough interest, we are open to working with other OpenPGP projects on a solution.
+Therefore, by default, {{ brand() }} doesn't publish third-party certifications.
+However, as an exception, it *does* publish third-party certifications that the
+key holder explicitly marked as ["attested certifications"](https://www.ietf.org/archive/id/draft-dkg-openpgp-abuse-resistant-keystore-06.html#name-first-party-attested-third-).
+
+Such attestations must be added by the key holder's OpenPGP software on their local machine. Please consult your OpenPGP software's documentation for details.
 
 ### Why not sign keys after verification? {#no-sign-verified}
 
