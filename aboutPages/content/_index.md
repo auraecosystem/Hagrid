@@ -24,4 +24,4 @@ The **identity information** in an OpenPGP key is only distributed with consent.
 
 This service is run as a community effort. You can talk to us in #hagrid on OFTC IRC, also reachable as #hagrid:stratum0.org on Matrix. Of course you can also reach us via email, at <tt>support at keys dot openpgp dot org</tt>. The folks who are running this come from various projects in the OpenPGP ecosystem, including Sequoia-PGP, OpenKeychain, and Enigmail.
 
-Technically, {{ brand() }} runs on the [Hagrid](https://gitlab.com/keys.openpgp.org/hagrid) keyserver software, which is based on [Sequoia-PGP](https://sequoia-pgp.org). We are running on infrastructure graciously sponsored by [Hetzner Online GmbH](https://hetzner.com).
+Technically, {{ brand() }} runs on the [Hagrid](https://gitlab.com/keys.openpgp.org/hagrid) keyserver software, which is based on [Sequoia-PGP](https://sequoia-pgp.org). We are running on infrastructure graciously sponsored by [Hetzner Online GmbH](https://hetzner.com). For a small number of email providers, outbound emails are graciously relayed via [mailbox.org](https://mailbox.org/) to reliably reach users of those providers.
