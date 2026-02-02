@@ -23,7 +23,7 @@ Keys can be uploaded with GnuPG's --send-keys command, but identity information 
 
 *   You can try this shortcut for uploading your key, which outputs a direct link to the verification page:
 
-    > gpg --export your\_address@example.net | curl -T - http://localhost:8080
+    > gpg --export your\_address@example.net | curl -T - https://keys.openpgp.org
 
 *   Alternatively, you can export them to a file and select that file in the [upload](/upload) page:
 
