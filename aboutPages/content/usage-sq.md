@@ -21,7 +21,7 @@ the key searchable by email address ([what does this mean?](@/_index.md)).
 *   You can try this shortcut for uploading your key, which outputs
     a direct link to the verification page:
 
-    > sq cert export --cert-email your\_address@example.net | curl -T - {{ base_uri }}
+    > sq cert export --cert-email your\_address@example.net | curl -T - https://keys.openpgp.org
 
 *   Alternatively, you can export them to a file and select that file in the
     [upload](/upload) page:
