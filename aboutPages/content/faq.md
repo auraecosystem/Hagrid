@@ -46,9 +46,9 @@ The killer reason is **spam**. Third-party signatures are a mechanism to attach 
 
 Therefore, by default, {{ brand() }} doesn't publish third-party certifications.
 However, as an exception, it *does* publish third-party certifications that the
-key holder explicitly marked as ["attested certifications"](https://www.ietf.org/archive/id/draft-dkg-openpgp-abuse-resistant-keystore-06.html#name-first-party-attested-third-).
+key holder explicitly marked as ["approved certifications"](https://www.ietf.org/archive/id/draft-dkg-openpgp-1pa3pc).
 
-Such attestations must be added by the key holder's OpenPGP software on their local machine. Please consult your OpenPGP software's documentation for details.
+Such approvals must be added by the key holder's OpenPGP software on their local machine. Please consult your OpenPGP software's documentation for details.
 
 ### Why not sign keys after verification? {#no-sign-verified}
 
